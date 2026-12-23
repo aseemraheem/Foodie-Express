@@ -34,7 +34,16 @@ export default function OrderTrackingPage() {
         if (!cancelled) setLoading(false);
       });
 
-    // Live real-time SSE connection
+    // Live SSE connection + reliable polling fallback for serverless hosts (Vercel)
+    const fetchLatest = () => {
+      apiRequest<{ order: OrderDetail }>(`/orders/${params.id}`)
+        .then((d) => {
+          if (!cancelled) setOrder(d.order);
+        })
+        .catch(() => {});
+    };
+    const poll = setInterval(fetchLatest, 10000);
+
     const es = new EventSource(createOrderStreamUrl(params.id));
     es.onopen = () => setLiveConnected(true);
     es.addEventListener('order_update', (e) => {
@@ -49,6 +58,7 @@ export default function OrderTrackingPage() {
 
     return () => {
       cancelled = true;
+      clearInterval(poll);
       es.close();
     };
   }, [user, params.id]);

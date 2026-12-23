@@ -117,6 +117,8 @@ export default function AdminDashboardPage() {
     if (!user || user.role !== 'admin') return;
     loadAll();
 
+    // Live SSE stream + reliable polling fallback for serverless hosts (Vercel)
+    const poll = setInterval(loadAll, 15000);
     const es = new EventSource(createAdminStreamUrl());
     es.onopen = () => setLive(true);
     es.addEventListener('new_order', () => {
@@ -125,7 +127,10 @@ export default function AdminDashboardPage() {
     });
     es.addEventListener('order_update', () => loadAll());
     es.onerror = () => setLive(false);
-    return () => es.close();
+    return () => {
+      clearInterval(poll);
+      es.close();
+    };
   }, [user, loadAll, showToast]);
 
   if (authLoading) return <div className="py-20 text-center text-sm text-ink-500">Verifying admin access...</div>;
