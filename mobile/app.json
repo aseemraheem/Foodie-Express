@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "Foodie Express",
+    "slug": "foodie-express",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "backgroundColor": "#E21B70",
+      "resizeMode": "contain"
+    },
+    "android": {
+      "package": "com.foodieexpress.app",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#E21B70"
+      },
+      "permissions": ["INTERNET"]
+    },
+    "ios": {
+      "bundleIdentifier": "com.foodieexpress.app",
+      "supportsTablet": true
+    },
+    "extra": {
+      "apiUrl": "http://10.0.2.2:5000/api"
+    }
+  }
+}
