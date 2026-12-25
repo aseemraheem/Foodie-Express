@@ -43,7 +43,7 @@ const LocationContext = createContext<LocationContextValue | null>(null);
 
 export function LocationProvider({ children }: { children: React.ReactNode }) {
   const [location, setLocation] = useState<UserLocation>(DEFAULT_EMPTY_LOCATION);
-  const [radiusKm, setRadiusKm] = useState<number | null>(10);
+  const [radiusKm, setRadiusKm] = useState<number | null>(5);
   const [cities, setCities] = useState<CityPreset[]>([]);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [detecting, setDetecting] = useState(false);
@@ -138,6 +138,7 @@ export function LocationProvider({ children }: { children: React.ReactNode }) {
               displayLabel: hood ? `${hood}, ${resolvedCity}` : resolvedCity,
               source: 'gps',
             });
+            setRadiusKm((prev) => prev || 5);
             setPickerOpen(false);
             setDetecting(false);
             resolve(true);

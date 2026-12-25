@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { ToastProvider } from '@/context/ToastContext';
 import { AuthProvider } from '@/context/AuthContext';
@@ -9,17 +9,32 @@ import { Footer } from '@/components/Footer';
 import { MobileBottomNav } from '@/components/MobileBottomNav';
 import { CartDrawer } from '@/components/CartDrawer';
 import { LocationPickerModal } from '@/components/LocationPickerModal';
+import { PwaInstaller } from '@/components/PwaInstaller';
+
+export const viewport: Viewport = {
+  themeColor: '#E21B70',
+  width: 'device-width',
+  initialScale: 1,
+};
 
 export const metadata: Metadata = {
-  title: 'FOODIE EXPRESS — Location-Based Food Delivery Across Pakistan',
+  title: 'FOODIE EXPRESS — by Aseem Raheem | GPS Food Delivery',
   description:
-    'Discover verified nearby restaurants in Karachi, Lahore & across Pakistan. Explore real maps, menus, customizations, and live order status updates.',
+    'Location-based food delivery app built by Aseem Raheem. Track GPS location, discover nearest restaurants within 3km & 5km, browse complete menus, and order with live tracking.',
+  manifest: '/manifest.json',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'black-translucent',
+    title: 'Foodie Express',
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
       <head>
+        <link rel="icon" href="/icon-192.png" />
+        <link rel="apple-touch-icon" href="/icon-192.png" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
@@ -38,6 +53,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 <MobileBottomNav />
                 <CartDrawer />
                 <LocationPickerModal />
+                <PwaInstaller />
               </CartProvider>
             </LocationProvider>
           </AuthProvider>

@@ -79,13 +79,14 @@ router.get('/reverse', async (req, res) => {
     }
     const json = await resp.json();
     const addr = json.address || {};
-    const city =
+    const rawCity =
       addr.city ||
       addr.town ||
       addr.county ||
       addr.state_district ||
       fallback?.city ||
       'Karachi';
+    const city = fallback?.city || rawCity.replace(/\s+(Division|District|City|Cantonment)$/i, '').trim();
     const neighborhood =
       addr.suburb ||
       addr.neighbourhood ||

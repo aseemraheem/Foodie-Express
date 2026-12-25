@@ -16,7 +16,9 @@ import {
 import { apiRequest } from '@/lib/api';
 import type { Category, Restaurant } from '@/lib/types';
 import { RestaurantCard } from '@/components/RestaurantCard';
+import { FoodItemModal } from '@/components/FoodItemModal';
 import { useLocation } from '@/context/LocationContext';
+import type { FoodItem } from '@/lib/types';
 
 const RestaurantMap = dynamic(() => import('@/components/RestaurantMap'), { ssr: false });
 
@@ -34,6 +36,9 @@ function RestaurantsContent() {
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
+  const [closestDistanceKm, setClosestDistanceKm] = useState<number | null>(null);
+  const [selectedItem, setSelectedItem] = useState<FoodItem | null>(null);
+  const [selectedBranchId, setSelectedBranchId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -47,24 +52,26 @@ function RestaurantsContent() {
     const timer = setTimeout(async () => {
       setLoading(true);
       try {
-        const qs = new URLSearchParams();
+        const qs = new URLSearchParams({ include_menu: 'true' });
         if (search.trim()) qs.set('search', search.trim());
         if (category !== 'all') qs.set('category', category);
-        if (location.city) qs.set('city', location.city);
         if (location.lat != null && location.lng != null) {
           qs.set('lat', String(location.lat));
           qs.set('lng', String(location.lng));
           if (radiusKm) qs.set('radius_km', String(radiusKm));
+        } else if (location.city) {
+          qs.set('city', location.city);
         }
         if (sort) qs.set('sort', sort);
         if (openOnly) qs.set('open', 'true');
         if (deliverableOnly) qs.set('deliverable_only', 'true');
 
-        const data = await apiRequest<{ restaurants: Restaurant[] }>(`/restaurants?${qs.toString()}`, {
-          auth: false,
-          signal: controller.signal,
-        });
+        const data = await apiRequest<{ restaurants: Restaurant[]; closest_distance_km?: number | null }>(
+          `/restaurants?${qs.toString()}`,
+          { auth: false, signal: controller.signal }
+        );
         setRestaurants(data.restaurants || []);
+        setClosestDistanceKm(data.closest_distance_km ?? null);
       } catch {
         // ignore abort
       } finally {
@@ -263,7 +270,9 @@ function RestaurantsContent() {
               <div className="rounded-3xl border border-dashed border-gray-300 bg-white p-14 text-center">
                 <h3 className="text-lg font-extrabold text-ink-900">No restaurants match your location filters</h3>
                 <p className="mt-1.5 text-sm text-ink-500">
-                  Try widening your distance radius, unchecking &quot;Delivers to me&quot;, or changing cities.
+                  {closestDistanceKm != null
+                    ? `Closest branch to your GPS location is ${closestDistanceKm.toFixed(1)} km away.`
+                    : 'Try widening your distance radius, unchecking "Delivers to me", or changing cities.'}
                 </p>
                 <div className="mt-5 flex flex-wrap justify-center gap-3">
                   <button
@@ -291,6 +300,10 @@ function RestaurantsContent() {
                     restaurant={rest}
                     highlighted={highlightedId === rest.id}
                     onSelect={() => setHighlightedId(rest.id)}
+                    onOpenItem={(it, bId) => {
+                      setSelectedBranchId(bId);
+                      setSelectedItem(it);
+                    }}
                   />
                 ))}
               </div>
@@ -315,6 +328,17 @@ function RestaurantsContent() {
           </div>
         )}
       </div>
+
+      {selectedItem && (
+        <FoodItemModal
+          item={selectedItem}
+          branchId={selectedBranchId}
+          onClose={() => {
+            setSelectedItem(null);
+            setSelectedBranchId(null);
+          }}
+        />
+      )}
     </div>
   );
 }

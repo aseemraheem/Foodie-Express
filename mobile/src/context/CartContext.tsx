@@ -26,7 +26,7 @@ const EMPTY: MobileCart = {
 interface CartCtx {
   cart: MobileCart;
   refreshCart: () => Promise<void>;
-  addToCart: (foodItemId: string, quantity?: number) => Promise<void>;
+  addToCart: (foodItemId: string, quantity?: number, branchId?: string | null) => Promise<void>;
   updateQuantity: (cartItemId: string, quantity: number) => Promise<void>;
 }
 
@@ -53,7 +53,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     refreshCart();
   }, [refreshCart]);
 
-  const addToCart = useCallback(async (food_item_id: string, quantity = 1) => {
+  const addToCart = useCallback(async (food_item_id: string, quantity = 1, branch_id?: string | null) => {
     if (!user) {
       Alert.alert('Sign in required', 'Please log in from the Profile tab to add items.');
       return;
@@ -61,7 +61,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     try {
       const data = await apiRequest<MobileCart>('/cart/items', {
         method: 'POST',
-        body: JSON.stringify({ food_item_id, quantity }),
+        body: JSON.stringify({ food_item_id, quantity, branch_id: branch_id || null }),
       });
       setCart(data);
       Alert.alert('Added!', 'Item added to your Foodie Express basket.');

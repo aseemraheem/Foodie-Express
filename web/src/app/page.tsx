@@ -37,6 +37,8 @@ export default function HomePage() {
   const [popularItems, setPopularItems] = useState<FoodItem[]>([]);
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [selectedItem, setSelectedItem] = useState<FoodItem | null>(null);
+  const [selectedBranchId, setSelectedBranchId] = useState<string | null>(null);
+  const [closestDistanceKm, setClosestDistanceKm] = useState<number | null>(null);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -53,23 +55,25 @@ export default function HomePage() {
       try {
         setLoading(true);
         setError('');
-        const qs = new URLSearchParams();
-        if (location.city) qs.set('city', location.city);
+        const qs = new URLSearchParams({ include_menu: 'true' });
         if (location.lat != null && location.lng != null) {
           qs.set('lat', String(location.lat));
           qs.set('lng', String(location.lng));
           if (radiusKm) qs.set('radius_km', String(radiusKm));
           qs.set('sort', 'nearest');
+        } else if (location.city) {
+          qs.set('city', location.city);
         }
         const iqs = new URLSearchParams({ popular: 'true' });
-        if (location.city) iqs.set('city', location.city);
+        if (location.city && location.source !== 'gps') iqs.set('city', location.city);
 
         const [restRes, itemRes] = await Promise.all([
-          apiRequest<{ restaurants: Restaurant[] }>(`/restaurants?${qs.toString()}`, { auth: false }),
+          apiRequest<{ restaurants: Restaurant[]; closest_distance_km?: number | null }>(`/restaurants?${qs.toString()}`, { auth: false }),
           apiRequest<{ items: FoodItem[] }>(`/food-items?${iqs.toString()}`, { auth: false }),
         ]);
         if (!active) return;
         setRestaurants(restRes.restaurants || []);
+        setClosestDistanceKm(restRes.closest_distance_km ?? null);
         setPopularItems((itemRes.items || []).slice(0, 8));
       } catch (err) {
         if (active) setError(err instanceof Error ? err.message : 'Unable to load restaurants.');
@@ -79,7 +83,7 @@ export default function HomePage() {
     }
     load();
     return () => { active = false; };
-  }, [location.city, location.lat, location.lng, radiusKm]);
+  }, [location.city, location.lat, location.lng, location.source, radiusKm]);
 
   const filteredRestaurants =
     selectedCategory === 'all'
@@ -323,9 +327,17 @@ export default function HomePage() {
             <p className="text-base font-bold text-ink-900">
               No restaurants found within {radiusKm || 'selected'} km of {location.displayLabel}.
             </p>
+            {closestDistanceKm != null && (
+              <p className="mt-1.5 text-sm text-ink-500">
+                The nearest branch to your GPS location is <strong>{closestDistanceKm.toFixed(1)} km</strong> away.
+              </p>
+            )}
             <div className="mt-4 flex flex-wrap justify-center gap-3">
+              <button onClick={() => setRadiusKm(10)} className="btn-secondary">
+                Show Within 10 km
+              </button>
               <button onClick={() => setRadiusKm(null)} className="btn-primary">
-                Expand to All Distances
+                Show All Nearest
               </button>
               <button onClick={() => setPickerOpen(true)} className="btn-secondary">
                 Change Location
@@ -340,6 +352,10 @@ export default function HomePage() {
                 restaurant={rest}
                 highlighted={highlightedId === rest.id}
                 onSelect={() => setHighlightedId(rest.id)}
+                onOpenItem={(it, bId) => {
+                  setSelectedBranchId(bId);
+                  setSelectedItem(it);
+                }}
               />
             ))}
           </div>
@@ -422,7 +438,14 @@ export default function HomePage() {
       </section>
 
       {selectedItem && (
-        <FoodItemModal item={selectedItem} onClose={() => setSelectedItem(null)} />
+        <FoodItemModal
+          item={selectedItem}
+          branchId={selectedBranchId}
+          onClose={() => {
+            setSelectedItem(null);
+            setSelectedBranchId(null);
+          }}
+        />
       )}
     </div>
   );

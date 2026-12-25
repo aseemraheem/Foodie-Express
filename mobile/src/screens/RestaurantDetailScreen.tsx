@@ -6,7 +6,7 @@ import { COLORS, formatCurrency } from '../lib/config';
 import { useCart } from '../context/CartContext';
 
 export function RestaurantDetailScreen({ route }: any) {
-  const { id } = route.params;
+  const { id, branchId } = route.params;
   const { addToCart } = useCart();
   const [restaurant, setRestaurant] = useState<any>(null);
   const [menu, setMenu] = useState<any[]>([]);
@@ -55,7 +55,7 @@ export function RestaurantDetailScreen({ route }: any) {
           <View style={{ alignItems: 'center', gap: 6 }}>
             <Image source={{ uri: resolveImage(item.image_url) }} style={styles.itemImg} />
             <TouchableOpacity
-              onPress={() => addToCart(item.id, 1)}
+              onPress={() => addToCart(item.id, 1, branchId)}
               style={styles.addBtn}
               disabled={!item.is_available}
             >

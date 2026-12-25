@@ -46,6 +46,7 @@ router.get('/restaurants', async (req, res, next) => {
     const featured = req.query.featured === 'true';
     const openOnly = req.query.open === 'true';
     const deliverableOnly = req.query.deliverable_only === 'true';
+    const includeMenu = req.query.include_menu === 'true';
     const sort = String(req.query.sort || 'nearest');
 
     const userLat = req.query.lat !== undefined && req.query.lat !== '' ? Number(req.query.lat) : null;
@@ -82,11 +83,13 @@ router.get('/restaurants', async (req, res, next) => {
       conditions.push(`LOWER(c.slug) = $${params.length}`);
     }
 
-    if (city && city !== 'all') {
-      params.push(city);
+    // FIX: When user GPS coordinates are supplied, filter by REAL Haversine distance
+    // instead of brittle city string matching (e.g., "Karachi Division" vs "Karachi").
+    if (city && city !== 'all' && !hasCoords) {
+      params.push(`%${city}%`);
       conditions.push(`(
-        LOWER(r.city) = $${params.length}
-        OR EXISTS (SELECT 1 FROM restaurant_branches rb3 WHERE rb3.restaurant_id = r.id AND LOWER(rb3.city) = $${params.length})
+        LOWER(r.city) ILIKE $${params.length}
+        OR EXISTS (SELECT 1 FROM restaurant_branches rb3 WHERE rb3.restaurant_id = r.id AND LOWER(rb3.city) ILIKE $${params.length})
       )`);
     }
 
@@ -196,6 +199,10 @@ router.get('/restaurants', async (req, res, next) => {
       };
     });
 
+    // Optional nearest-branch info even if radius filter yields 0 results
+    const allWithDistance = [...enriched].sort((a, b) => (a.distance_km ?? 99999) - (b.distance_km ?? 99999));
+    const closestDistanceKm = hasCoords && allWithDistance.length > 0 ? allWithDistance[0].distance_km : null;
+
     // Apply distance radius filter when user coordinates are provided
     if (hasCoords && Number.isFinite(radiusKm) && radiusKm > 0) {
       enriched = enriched.filter((r) => r.distance_km !== null && r.distance_km <= radiusKm);
@@ -237,7 +244,48 @@ router.get('/restaurants', async (req, res, next) => {
       return (b.is_featured ? 1 : 0) - (a.is_featured ? 1 : 0) || b.rating - a.rating;
     });
 
-    return res.json({ restaurants: enriched, total: enriched.length });
+    // Optional inline complete menu loading (for GPS nearby view & mobile app)
+    if (includeMenu && enriched.length > 0) {
+      const ids = enriched.map((r) => r.id);
+      const { rows: menuRows } = await query(
+        `SELECT id, restaurant_id, name, description, price::float AS price,
+                original_price::float AS original_price, image_url,
+                is_popular, is_vegetarian, is_spicy, is_available,
+                menu_section, is_verified, price_note
+         FROM food_items
+         WHERE restaurant_id = ANY($1::uuid[]) AND is_available = TRUE
+         ORDER BY menu_section ASC, is_popular DESC, name ASC`,
+        [ids]
+      );
+      const menuItemIds = menuRows.map((m) => m.id);
+      const custMap = new Map();
+      if (menuItemIds.length > 0) {
+        const custRes = await query(
+          `SELECT id, food_item_id, group_name, selection_type, is_required, options, sort_order
+           FROM menu_customizations
+           WHERE food_item_id = ANY($1::uuid[])
+           ORDER BY sort_order ASC`,
+          [menuItemIds]
+        );
+        for (const c of custRes.rows) {
+          if (!custMap.has(c.food_item_id)) custMap.set(c.food_item_id, []);
+          custMap.get(c.food_item_id).push(c);
+        }
+      }
+      const menuByRest = new Map();
+      for (const m of menuRows) {
+        if (!menuByRest.has(m.restaurant_id)) menuByRest.set(m.restaurant_id, []);
+        menuByRest.get(m.restaurant_id).push({ ...m, customizations: custMap.get(m.id) || [] });
+      }
+      enriched = enriched.map((r) => ({ ...r, menu: menuByRest.get(r.id) || [] }));
+    }
+
+    return res.json({
+      restaurants: enriched,
+      total: enriched.length,
+      closest_distance_km: closestDistanceKm,
+      filtered_by_radius_km: hasCoords && Number.isFinite(radiusKm) && radiusKm > 0 ? radiusKm : null,
+    });
   } catch (err) {
     return next(err);
   }

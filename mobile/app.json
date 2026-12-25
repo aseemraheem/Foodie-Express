@@ -2,27 +2,45 @@
   "expo": {
     "name": "Foodie Express",
     "slug": "foodie-express",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "orientation": "portrait",
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "splash": {
       "backgroundColor": "#E21B70",
       "resizeMode": "contain"
     },
     "android": {
-      "package": "com.foodieexpress.app",
-      "versionCode": 1,
+      "package": "com.aseemraheem.foodieexpress",
+      "versionCode": 2,
       "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
         "backgroundColor": "#E21B70"
       },
-      "permissions": ["INTERNET"]
+      "permissions": [
+        "INTERNET",
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION"
+      ]
     },
     "ios": {
-      "bundleIdentifier": "com.foodieexpress.app",
-      "supportsTablet": true
+      "bundleIdentifier": "com.aseemraheem.foodieexpress",
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Foodie Express uses your location to discover nearest restaurants within 3 km and 5 km and calculate accurate delivery fees."
+      }
     },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Allow Foodie Express to access your location to find nearest restaurants."
+        }
+      ]
+    ],
     "extra": {
-      "apiUrl": "http://10.0.2.2:5000/api"
+      "apiUrl": "https://foodie-express-api.vercel.app/api",
+      "author": "Aseem Raheem"
     }
   }
 }

@@ -1,15 +1,37 @@
+'use client';
+
+import React, { useState } from 'react';
 import Link from 'next/link';
-import { Star, Clock, Bike, MapPin, ShieldCheck, AlertCircle } from 'lucide-react';
-import type { Restaurant } from '@/lib/types';
+import {
+  Star,
+  Clock,
+  Bike,
+  MapPin,
+  ShieldCheck,
+  AlertCircle,
+  ChevronDown,
+  ChevronUp,
+  Plus,
+} from 'lucide-react';
+import type { FoodItem, Restaurant } from '@/lib/types';
 import { formatCurrency, formatDistance, VERIFICATION_BADGE } from '@/lib/format';
+import { useCart } from '@/context/CartContext';
+import { useAuth } from '@/context/AuthContext';
+import { useRouter } from 'next/navigation';
 
 interface Props {
   restaurant: Restaurant;
   highlighted?: boolean;
   onSelect?: () => void;
+  onOpenItem?: (item: FoodItem, branchId: string | null) => void;
 }
 
-export function RestaurantCard({ restaurant, highlighted = false, onSelect }: Props) {
+export function RestaurantCard({ restaurant, highlighted = false, onSelect, onOpenItem }: Props) {
+  const [showMenu, setShowMenu] = useState(false);
+  const { addToCart } = useCart();
+  const { user } = useAuth();
+  const router = useRouter();
+
   const outside = restaurant.is_deliverable_here === false;
   const verBadge = restaurant.verification_status
     ? VERIFICATION_BADGE[restaurant.verification_status]
@@ -18,6 +40,20 @@ export function RestaurantCard({ restaurant, highlighted = false, onSelect }: Pr
   const etaMin = restaurant.eta_min ?? restaurant.delivery_time_min;
   const etaMax = restaurant.eta_max ?? restaurant.delivery_time_max;
   const hasReviews = Number(restaurant.review_count) > 0 && Number(restaurant.rating) > 0;
+  const inlineMenu = restaurant.menu || [];
+
+  const handleQuickAdd = async (e: React.MouseEvent, item: FoodItem) => {
+    e.stopPropagation();
+    if (!user) {
+      router.push('/login');
+      return;
+    }
+    if ((item.customizations || []).length > 0 && onOpenItem) {
+      onOpenItem(item, restaurant.branch?.id || null);
+      return;
+    }
+    await addToCart(item.id, 1, '', { branch_id: restaurant.branch?.id || null });
+  };
 
   return (
     <div
@@ -54,7 +90,7 @@ export function RestaurantCard({ restaurant, highlighted = false, onSelect }: Pr
 
           <div className="absolute bottom-3 left-3 flex items-center gap-1.5">
             {restaurant.distance_km != null && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-ink-900/85 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-sm">
+              <span className="inline-flex items-center gap-1 rounded-full bg-ink-900/90 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-sm">
                 <MapPin className="h-3 w-3 text-brand-400" />
                 {formatDistance(restaurant.distance_km)}
               </span>
@@ -72,7 +108,7 @@ export function RestaurantCard({ restaurant, highlighted = false, onSelect }: Pr
           </div>
         </div>
 
-        <div className="p-4">
+        <div className="p-4 pb-3">
           <div className="flex items-start justify-between gap-2">
             <h3 className="truncate text-base font-extrabold text-ink-900 group-hover:text-brand-600 transition">
               {restaurant.name}
@@ -107,10 +143,51 @@ export function RestaurantCard({ restaurant, highlighted = false, onSelect }: Pr
                 `${formatCurrency(fee)}`
               )}
             </span>
-            <span className="text-[11px] text-ink-400">Min {formatCurrency(restaurant.branch?.min_order_amount ?? restaurant.min_order_amount)}</span>
+            <span className="text-[11px] text-ink-400">
+              Min {formatCurrency(restaurant.branch?.min_order_amount ?? restaurant.min_order_amount)}
+            </span>
           </div>
         </div>
       </Link>
+
+      {/* Inline Complete Menu Toggle */}
+      {inlineMenu.length > 0 && (
+        <div className="border-t border-gray-100 bg-gray-50/70 px-4 py-2.5">
+          <button
+            type="button"
+            onClick={() => setShowMenu((v) => !v)}
+            className="flex w-full items-center justify-between text-xs font-extrabold text-brand-600 hover:text-brand-700"
+          >
+            <span>{showMenu ? 'Hide Complete Menu' : `Show Complete Menu (${inlineMenu.length} dishes)`}</span>
+            {showMenu ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+          </button>
+
+          {showMenu && (
+            <div className="mt-2.5 max-h-64 divide-y divide-gray-200 overflow-y-auto rounded-xl border border-gray-200 bg-white">
+              {inlineMenu.map((item) => (
+                <div
+                  key={item.id}
+                  onClick={() => onOpenItem?.(item, restaurant.branch?.id || null)}
+                  className="flex cursor-pointer items-center justify-between gap-2 p-2.5 hover:bg-brand-50/40"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-bold text-ink-900">{item.name}</p>
+                    <p className="truncate text-[10px] text-ink-500">{item.menu_section || 'Menu'} · {formatCurrency(item.price)}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={(e) => handleQuickAdd(e, item)}
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand-500 text-white hover:bg-brand-600"
+                    aria-label={`Add ${item.name}`}
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

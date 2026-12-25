@@ -101,6 +101,7 @@ export interface Restaurant {
   menu_source_url?: string;
   verified_at?: string;
   menu_verified_at?: string;
+  menu?: FoodItem[];
 }
 
 export interface CustomizationOption {
