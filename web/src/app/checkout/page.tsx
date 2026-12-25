@@ -19,6 +19,7 @@ export default function CheckoutPage() {
 
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<'COD' | 'ONLINE_SIMULATED'>('COD');
   const [notes, setNotes] = useState('');
   const [showNewAddr, setShowNewAddr] = useState(false);
@@ -35,6 +36,7 @@ export default function CheckoutPage() {
 
   useEffect(() => {
     if (!user) return;
+    setCustomerPhone(user.phone || '');
     apiRequest<{ addresses: Address[] }>('/addresses')
       .then((d) => {
         setAddresses(d.addresses);
@@ -74,6 +76,7 @@ export default function CheckoutPage() {
         method: 'POST',
         body: JSON.stringify({
           address_id: selectedAddressId,
+          customer_phone: customerPhone,
           payment_method: paymentMethod,
           promo_code: promoCode,
           customer_notes: notes,
@@ -258,16 +261,23 @@ export default function CheckoutPage() {
             </div>
           </div>
 
-          {/* 3. Notes */}
-          <div className="card p-6">
-            <h2 className="text-lg font-extrabold text-ink-900">3. Delivery Notes</h2>
+          {/* 3. Contact & Notes */}
+          <div className="card space-y-3 p-6">
+            <h2 className="text-lg font-extrabold text-ink-900">3. Contact Phone &amp; Delivery Notes</h2>
+            <input
+              type="tel"
+              value={customerPhone}
+              onChange={(e) => setCustomerPhone(e.target.value)}
+              placeholder="Contact phone number (e.g. +92-300-1234567)"
+              className="input-field"
+            />
             <textarea
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               rows={2}
               maxLength={280}
               placeholder="Any extra instructions for the restaurant or rider?"
-              className="input-field mt-3 resize-none"
+              className="input-field resize-none"
             />
           </div>
         </div>
@@ -301,6 +311,10 @@ export default function CheckoutPage() {
               <div className="flex justify-between text-ink-600">
                 <span>Service fee</span>
                 <span className="font-semibold">{formatCurrency(cart.summary.service_fee)}</span>
+              </div>
+              <div className="flex justify-between text-ink-600">
+                <span>Est. Tax (5%)</span>
+                <span className="font-semibold">{formatCurrency(cart.summary.tax_amount)}</span>
               </div>
               {cart.summary.discount_amount > 0 && (
                 <div className="flex justify-between text-emerald-600">

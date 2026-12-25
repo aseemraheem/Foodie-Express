@@ -2,8 +2,9 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { apiRequest, ApiError } from '@/lib/api';
-import type { CartState } from '@/lib/types';
+import type { CartState, SelectedCustomization } from '@/lib/types';
 import { useAuth } from './AuthContext';
+import { useLocation } from './LocationContext';
 import { useToast } from './ToastContext';
 
 const EMPTY_CART: CartState = {
@@ -14,18 +15,21 @@ const EMPTY_CART: CartState = {
     subtotal: 0,
     delivery_fee: 0,
     service_fee: 0,
+    tax_amount: 0,
     discount_amount: 0,
     total_amount: 0,
     promo_applied: null,
     promo_error: null,
-    free_delivery_threshold: 2500,
+    free_delivery_threshold: 3500,
   },
 };
 
 interface PendingReplace {
   food_item_id: string;
+  branch_id?: string | null;
   quantity: number;
   special_instructions?: string;
+  selected_customizations?: SelectedCustomization[];
   current_restaurant: string;
   new_restaurant: string;
 }
@@ -37,7 +41,12 @@ interface CartContextValue {
   promoCode: string;
   setDrawerOpen: (open: boolean) => void;
   refreshCart: (promo?: string) => Promise<void>;
-  addToCart: (foodItemId: string, quantity?: number, specialInstructions?: string, replaceCart?: boolean) => Promise<boolean>;
+  addToCart: (
+    foodItemId: string,
+    quantity?: number,
+    specialInstructions?: string,
+    opts?: { branch_id?: string | null; selected_customizations?: SelectedCustomization[]; replace_cart?: boolean }
+  ) => Promise<boolean>;
   updateQuantity: (cartItemId: string, quantity: number) => Promise<void>;
   removeItem: (cartItemId: string) => Promise<void>;
   clearCart: () => Promise<void>;
@@ -48,6 +57,7 @@ const CartContext = createContext<CartContextValue | null>(null);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
+  const { location } = useLocation();
   const { showToast } = useToast();
   const [cart, setCart] = useState<CartState>(EMPTY_CART);
   const [loading, setLoading] = useState(false);
@@ -55,35 +65,48 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [promoCode, setPromoCode] = useState('');
   const [pendingReplace, setPendingReplace] = useState<PendingReplace | null>(null);
 
-  const refreshCart = useCallback(async (promo?: string) => {
-    if (!user) {
-      setCart(EMPTY_CART);
-      return;
-    }
-    const activePromo = promo !== undefined ? promo : promoCode;
-    try {
-      setLoading(true);
-      const q = activePromo ? `?promo=${encodeURIComponent(activePromo)}` : '';
-      const data = await apiRequest<CartState>(`/cart${q}`);
-      setCart(data);
-    } catch {
-      // ignore background refresh error
-    } finally {
-      setLoading(false);
-    }
-  }, [user, promoCode]);
+  const refreshCart = useCallback(
+    async (promo?: string) => {
+      if (!user) {
+        setCart(EMPTY_CART);
+        return;
+      }
+      const activePromo = promo !== undefined ? promo : promoCode;
+      try {
+        setLoading(true);
+        const qs = new URLSearchParams();
+        if (activePromo) qs.set('promo', activePromo);
+        if (location.lat != null && location.lng != null) {
+          qs.set('lat', String(location.lat));
+          qs.set('lng', String(location.lng));
+        }
+        const queryStr = qs.toString();
+        const data = await apiRequest<CartState>(`/cart${queryStr ? `?${queryStr}` : ''}`);
+        setCart(data);
+      } catch {
+        // ignore background error
+      } finally {
+        setLoading(false);
+      }
+    },
+    [user, promoCode, location.lat, location.lng]
+  );
 
   useEffect(() => {
-    if (user) {
-      refreshCart();
-    } else {
+    if (user) refreshCart();
+    else {
       setCart(EMPTY_CART);
       setPromoCode('');
     }
-  }, [user, refreshCart]);
+  }, [user, location.lat, location.lng, refreshCart]);
 
   const addToCart = useCallback(
-    async (foodItemId: string, quantity = 1, specialInstructions = '', replaceCart = false): Promise<boolean> => {
+    async (
+      foodItemId: string,
+      quantity = 1,
+      specialInstructions = '',
+      opts?: { branch_id?: string | null; selected_customizations?: SelectedCustomization[]; replace_cart?: boolean }
+    ): Promise<boolean> => {
       if (!user) {
         showToast('Please log in to add items to your cart.', 'info');
         return false;
@@ -93,9 +116,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           method: 'POST',
           body: JSON.stringify({
             food_item_id: foodItemId,
+            branch_id: opts?.branch_id || null,
             quantity,
             special_instructions: specialInstructions,
-            replace_cart: replaceCart,
+            selected_customizations: opts?.selected_customizations || [],
+            replace_cart: Boolean(opts?.replace_cart),
           }),
         });
         setCart(data);
@@ -106,8 +131,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           const payload = err.data as { current_restaurant: string; new_restaurant: string };
           setPendingReplace({
             food_item_id: foodItemId,
+            branch_id: opts?.branch_id,
             quantity,
             special_instructions: specialInstructions,
+            selected_customizations: opts?.selected_customizations,
             current_restaurant: payload.current_restaurant,
             new_restaurant: payload.new_restaurant,
           });
@@ -122,9 +149,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const confirmReplaceCart = async () => {
     if (!pendingReplace) return;
-    const { food_item_id, quantity, special_instructions } = pendingReplace;
+    const p = pendingReplace;
     setPendingReplace(null);
-    await addToCart(food_item_id, quantity, special_instructions, true);
+    await addToCart(p.food_item_id, p.quantity, p.special_instructions, {
+      branch_id: p.branch_id,
+      selected_customizations: p.selected_customizations,
+      replace_cart: true,
+    });
   };
 
   const updateQuantity = useCallback(async (cartItemId: string, quantity: number) => {

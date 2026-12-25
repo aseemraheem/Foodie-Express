@@ -81,10 +81,17 @@ export default function CartPage() {
                 <div className="min-w-0 flex-1">
                   <h3 className="text-base font-extrabold text-ink-900">{item.name}</h3>
                   <p className="line-clamp-1 text-xs text-ink-500">{item.description}</p>
+                  {(item.selected_customizations || []).length > 0 && (
+                    <p className="mt-1 text-xs font-semibold text-ink-600">
+                      Options: {item.selected_customizations!.map((c) => c.option_name).join(', ')}
+                    </p>
+                  )}
                   {item.special_instructions && (
                     <p className="mt-1 text-xs font-medium text-brand-600">Note: {item.special_instructions}</p>
                   )}
-                  <p className="mt-1 text-xs font-semibold text-ink-400">{formatCurrency(item.unit_price)} each</p>
+                  <p className="mt-1 text-xs font-semibold text-ink-400">
+                    {formatCurrency(item.effective_unit_price ?? item.unit_price)} each
+                  </p>
                 </div>
 
                 <div className="flex items-center justify-between gap-4 sm:flex-col sm:items-end">
@@ -168,6 +175,10 @@ export default function CartPage() {
               <div className="flex justify-between text-ink-600">
                 <span>Service fee</span>
                 <span className="font-semibold text-ink-900">{formatCurrency(cart.summary.service_fee)}</span>
+              </div>
+              <div className="flex justify-between text-ink-600">
+                <span>Est. Tax (5%)</span>
+                <span className="font-semibold text-ink-900">{formatCurrency(cart.summary.tax_amount)}</span>
               </div>
               {cart.summary.discount_amount > 0 && (
                 <div className="flex justify-between text-emerald-600">

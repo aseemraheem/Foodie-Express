@@ -8,19 +8,22 @@ import {
   User as UserIcon,
   ShieldCheck,
   LogOut,
-  ClipboardList,
   Search,
   MapPin,
+  ChevronDown,
 } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
+import { NotificationBell } from './NotificationBell';
 import { useAuth } from '@/context/AuthContext';
 import { useCart } from '@/context/CartContext';
+import { useLocation } from '@/context/LocationContext';
 
 export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
   const { user, logout } = useAuth();
   const { cart, setDrawerOpen } = useCart();
+  const { location, setPickerOpen } = useLocation();
 
   const handleLogout = () => {
     logout();
@@ -28,14 +31,22 @@ export function Navbar() {
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-gray-100 bg-white/90 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center gap-6">
+    <header className="sticky top-0 z-40 border-b border-gray-100 bg-white/92 backdrop-blur-md">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+        <div className="flex items-center gap-3 lg:gap-5">
           <BrandLogo />
-          <div className="hidden items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-600 lg:flex">
-            <MapPin className="h-3.5 w-3.5" />
-            <span>Delivering Now · 25 min avg</span>
-          </div>
+          <button
+            type="button"
+            onClick={() => setPickerOpen(true)}
+            className="hidden max-w-[230px] items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50 px-3 py-1.5 text-xs font-bold text-brand-700 transition hover:bg-brand-100 sm:inline-flex"
+            title="Change delivery location"
+          >
+            <MapPin className="h-3.5 w-3.5 shrink-0 text-brand-500" />
+            <span className="truncate">
+              {location.source === 'none' ? 'Select location' : location.displayLabel}
+            </span>
+            <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-70" />
+          </button>
         </div>
 
         <nav className="hidden items-center gap-1 md:flex">
@@ -55,7 +66,7 @@ export function Navbar() {
                 : 'text-ink-600 hover:bg-gray-50 hover:text-ink-900'
             }`}
           >
-            Restaurants
+            Explore Map
           </Link>
           {user && (
             <Link
@@ -84,7 +95,16 @@ export function Navbar() {
           )}
         </nav>
 
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setPickerOpen(true)}
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-brand-200 bg-brand-50 text-brand-600 sm:hidden"
+            aria-label="Choose location"
+          >
+            <MapPin className="h-4 w-4" />
+          </button>
+
           <Link
             href="/restaurants"
             className="flex h-10 w-10 items-center justify-center rounded-xl border border-gray-200 text-ink-600 transition hover:bg-gray-50 md:hidden"
@@ -92,6 +112,8 @@ export function Navbar() {
           >
             <Search className="h-4 w-4" />
           </Link>
+
+          <NotificationBell />
 
           <button
             onClick={() => setDrawerOpen(true)}
@@ -114,16 +136,9 @@ export function Navbar() {
                 className="inline-flex h-10 items-center gap-2 rounded-xl bg-gray-100 px-3 text-sm font-semibold text-ink-900 transition hover:bg-gray-200"
               >
                 <UserIcon className="h-4 w-4 text-brand-500" />
-                <span className="hidden max-w-[110px] truncate lg:inline">
+                <span className="hidden max-w-[100px] truncate lg:inline">
                   {user.full_name.split(' ')[0]}
                 </span>
-              </Link>
-              <Link
-                href="/orders"
-                className="hidden h-10 w-10 items-center justify-center rounded-xl border border-gray-200 text-ink-600 transition hover:bg-gray-50 sm:flex md:hidden"
-                title="Orders"
-              >
-                <ClipboardList className="h-4 w-4" />
               </Link>
               <button
                 onClick={handleLogout}

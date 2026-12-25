@@ -31,7 +31,77 @@
   }
 }
 
-/* Clean custom scrollbars for horizontal category rows */
+/* Custom Leaflet Restaurant & User Markers */
+.fe-user-marker {
+  position: relative;
+}
+.fe-user-dot {
+  width: 14px;
+  height: 14px;
+  background: #2563eb;
+  border: 3px solid #fff;
+  border-radius: 999px;
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.55);
+  position: absolute;
+  top: 5px;
+  left: 5px;
+}
+.fe-user-ring {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: rgba(37, 99, 235, 0.2);
+  position: absolute;
+  top: 0;
+  left: 0;
+  animation: fePulse 1.8s ease-out infinite;
+}
+@keyframes fePulse {
+  0% { transform: scale(0.9); opacity: 0.9; }
+  100% { transform: scale(2.1); opacity: 0; }
+}
+
+.fe-rest-marker-wrap {
+  width: auto !important;
+  height: auto !important;
+  background: transparent;
+  border: none;
+}
+.fe-rest-pin {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #111827;
+  color: #fff;
+  padding: 4px 10px 4px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(17, 24, 39, 0.35);
+  border: 2px solid #fff;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+.fe-rest-pin:hover,
+.fe-rest-pin.active {
+  background: #E21B70;
+  transform: scale(1.08);
+  z-index: 999;
+}
+.fe-rest-pin.outside {
+  background: #6B7280;
+  opacity: 0.82;
+}
+.fe-rest-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #FF8AB8;
+}
+.fe-rest-pin.active .fe-rest-dot {
+  background: #fff;
+}
+
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }

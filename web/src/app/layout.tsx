@@ -2,16 +2,18 @@ import type { Metadata } from 'next';
 import './globals.css';
 import { ToastProvider } from '@/context/ToastContext';
 import { AuthProvider } from '@/context/AuthContext';
+import { LocationProvider } from '@/context/LocationContext';
 import { CartProvider } from '@/context/CartContext';
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { MobileBottomNav } from '@/components/MobileBottomNav';
 import { CartDrawer } from '@/components/CartDrawer';
+import { LocationPickerModal } from '@/components/LocationPickerModal';
 
 export const metadata: Metadata = {
-  title: 'FOODIE EXPRESS — Fresh Food Delivered Fast',
+  title: 'FOODIE EXPRESS — Location-Based Food Delivery Across Pakistan',
   description:
-    'Discover top-rated local restaurants, browse curated menus, customize your basket, and track every bite live with Foodie Express.',
+    'Discover verified nearby restaurants in Karachi, Lahore & across Pakistan. Explore real maps, menus, customizations, and live order status updates.',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -28,13 +30,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="flex min-h-screen flex-col font-sans">
         <ToastProvider>
           <AuthProvider>
-            <CartProvider>
-              <Navbar />
-              <main className="flex-1 pb-20 md:pb-0">{children}</main>
-              <Footer />
-              <MobileBottomNav />
-              <CartDrawer />
-            </CartProvider>
+            <LocationProvider>
+              <CartProvider>
+                <Navbar />
+                <main className="flex-1 pb-20 md:pb-0">{children}</main>
+                <Footer />
+                <MobileBottomNav />
+                <CartDrawer />
+                <LocationPickerModal />
+              </CartProvider>
+            </LocationProvider>
           </AuthProvider>
         </ToastProvider>
       </body>

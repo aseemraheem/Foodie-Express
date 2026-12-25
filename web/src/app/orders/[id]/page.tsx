@@ -135,7 +135,7 @@ export default function OrderTrackingPage() {
         </div>
 
         <div className="mt-6">
-          <StatusStepper status={order.status} />
+          <StatusStepper status={order.status} rejectionReason={order.rejection_reason} />
         </div>
       </div>
 
@@ -158,7 +158,12 @@ export default function OrderTrackingPage() {
                     <p className="truncate text-sm font-bold text-ink-900">
                       {item.quantity}× {item.item_name_snapshot}
                     </p>
-                    <p className="text-xs text-ink-500">{formatCurrency(item.unit_price)} each</p>
+                    <p className="text-xs text-ink-500">{formatCurrency(item.unit_price + (item.customization_price || 0))} each</p>
+                    {(item.selected_customizations || []).length > 0 && (
+                      <p className="text-xs text-ink-500">
+                        Options: {item.selected_customizations!.map((c) => c.option_name).join(', ')}
+                      </p>
+                    )}
                     {item.special_instructions && (
                       <p className="text-xs text-brand-600">Note: {item.special_instructions}</p>
                     )}
@@ -220,6 +225,11 @@ export default function OrderTrackingPage() {
               <div className="flex justify-between text-ink-600">
                 <span>Service Fee</span><span>{formatCurrency(order.service_fee)}</span>
               </div>
+              {Number(order.tax_amount || 0) > 0 && (
+                <div className="flex justify-between text-ink-600">
+                  <span>Est. Tax (5%)</span><span>{formatCurrency(order.tax_amount)}</span>
+                </div>
+              )}
               {order.discount_amount > 0 && (
                 <div className="flex justify-between text-emerald-600">
                   <span>Discount</span><span>− {formatCurrency(order.discount_amount)}</span>

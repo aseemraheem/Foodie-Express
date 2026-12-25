@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import dynamic from 'next/dynamic';
 import {
   Search,
   Sparkles,
@@ -12,40 +13,64 @@ import {
   Flame,
   Tag,
   Plus,
-  Zap,
-  Star,
+  MapPin,
+  Crosshair,
+  Map as MapIcon,
+  Loader2,
 } from 'lucide-react';
 import { apiRequest } from '@/lib/api';
 import type { Category, FoodItem, Restaurant } from '@/lib/types';
 import { RestaurantCard } from '@/components/RestaurantCard';
 import { FoodItemModal } from '@/components/FoodItemModal';
+import { useLocation } from '@/context/LocationContext';
 import { formatCurrency } from '@/lib/format';
+
+const RestaurantMap = dynamic(() => import('@/components/RestaurantMap'), { ssr: false });
 
 export default function HomePage() {
   const router = useRouter();
+  const { location, radiusKm, detecting, setPickerOpen, setRadiusKm, detectLocation } = useLocation();
+
   const [searchTerm, setSearchTerm] = useState('');
   const [categories, setCategories] = useState<Category[]>([]);
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [popularItems, setPopularItems] = useState<FoodItem[]>([]);
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [selectedItem, setSelectedItem] = useState<FoodItem | null>(null);
+  const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    apiRequest<{ categories: Category[] }>('/categories', { auth: false })
+      .then((d) => setCategories(d.categories || []))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     let active = true;
     async function load() {
       try {
         setLoading(true);
-        const [catRes, restRes, itemRes] = await Promise.all([
-          apiRequest<{ categories: Category[] }>('/categories', { auth: false }),
-          apiRequest<{ restaurants: Restaurant[] }>('/restaurants', { auth: false }),
-          apiRequest<{ items: FoodItem[] }>('/food-items?popular=true', { auth: false }),
+        setError('');
+        const qs = new URLSearchParams();
+        if (location.city) qs.set('city', location.city);
+        if (location.lat != null && location.lng != null) {
+          qs.set('lat', String(location.lat));
+          qs.set('lng', String(location.lng));
+          if (radiusKm) qs.set('radius_km', String(radiusKm));
+          qs.set('sort', 'nearest');
+        }
+        const iqs = new URLSearchParams({ popular: 'true' });
+        if (location.city) iqs.set('city', location.city);
+
+        const [restRes, itemRes] = await Promise.all([
+          apiRequest<{ restaurants: Restaurant[] }>(`/restaurants?${qs.toString()}`, { auth: false }),
+          apiRequest<{ items: FoodItem[] }>(`/food-items?${iqs.toString()}`, { auth: false }),
         ]);
         if (!active) return;
-        setCategories(catRes.categories);
-        setRestaurants(restRes.restaurants);
-        setPopularItems(itemRes.items.slice(0, 8));
+        setRestaurants(restRes.restaurants || []);
+        setPopularItems((itemRes.items || []).slice(0, 8));
       } catch (err) {
         if (active) setError(err instanceof Error ? err.message : 'Unable to load restaurants.');
       } finally {
@@ -54,7 +79,7 @@ export default function HomePage() {
     }
     load();
     return () => { active = false; };
-  }, []);
+  }, [location.city, location.lat, location.lng, radiusKm]);
 
   const filteredRestaurants =
     selectedCategory === 'all'
@@ -74,29 +99,45 @@ export default function HomePage() {
         <img
           src="/images/hero-feast.jpg"
           alt="Fresh gourmet spread from Foodie Express"
-          className="absolute inset-0 h-full w-full object-cover opacity-40"
+          className="absolute inset-0 h-full w-full object-cover opacity-35"
         />
-        <div className="absolute inset-0 bg-gradient-to-r from-ink-950 via-ink-950/85 to-brand-900/35" />
+        <div className="absolute inset-0 bg-gradient-to-r from-ink-950 via-ink-950/88 to-brand-900/35" />
 
-        <div className="relative mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-24 lg:px-8">
+        <div className="relative mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
           <div className="max-w-2xl animate-fade-up">
-            <span className="inline-flex items-center gap-2 rounded-full border border-brand-400/40 bg-brand-500/20 px-3.5 py-1 text-xs font-bold text-brand-200 backdrop-blur">
-              <Zap className="h-3.5 w-3.5 text-brand-400" />
-              Use code <span className="text-white">WELCOME200</span> for Rs. 200 off!
-            </span>
+            {/* Prominent Location Banner */}
+            <div className="inline-flex flex-wrap items-center gap-2 rounded-2xl border border-white/15 bg-white/10 p-1.5 pr-3 backdrop-blur-md">
+              <button
+                type="button"
+                onClick={() => setPickerOpen(true)}
+                className="inline-flex items-center gap-2 rounded-xl bg-brand-500 px-3.5 py-2 text-xs font-extrabold text-white shadow-pink transition hover:bg-brand-600"
+              >
+                <MapPin className="h-3.5 w-3.5" />
+                {location.source === 'none' ? 'Set Delivery Location' : location.displayLabel}
+              </button>
+              <button
+                type="button"
+                onClick={detectLocation}
+                disabled={detecting}
+                className="inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-bold text-brand-200 transition hover:bg-white/10 hover:text-white"
+              >
+                {detecting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Crosshair className="h-3.5 w-3.5" />}
+                {detecting ? 'Detecting...' : 'Use GPS'}
+              </button>
+            </div>
 
-            <h1 className="mt-5 text-4xl font-extrabold leading-[1.1] tracking-tight sm:text-5xl lg:text-6xl">
-              Cravings delivered <span className="text-brand-400">lightning fast</span> to your door.
+            <h1 className="mt-5 text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl">
+              Real kitchens near you, <span className="text-brand-400">delivered fast.</span>
             </h1>
 
             <p className="mt-4 text-base leading-relaxed text-gray-300 sm:text-lg">
-              Order from top-rated local kitchens — smash burgers, wood-fired pizza, dum biryani, sushi &amp; artisan desserts. Live tracking from kitchen to doorstep.
+              Explore verified restaurants in Karachi, Lahore &amp; across Pakistan with live distance calculation, interactive maps, customized menus, and real-time order updates.
             </p>
 
             {/* Search Bar */}
             <form
               onSubmit={handleSearch}
-              className="mt-8 flex flex-col gap-2 rounded-2xl bg-white p-2 shadow-2xl sm:flex-row sm:items-center"
+              className="mt-7 flex flex-col gap-2 rounded-2xl bg-white p-2 shadow-2xl sm:flex-row sm:items-center"
             >
               <div className="flex flex-1 items-center gap-2.5 px-3">
                 <Search className="h-5 w-5 shrink-0 text-brand-500" />
@@ -104,7 +145,7 @@ export default function HomePage() {
                   type="text"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder="Search burgers, pizza, biryani, sushi, or restaurants..."
+                  placeholder="Search Kolachi, Tandoori Hut, biryani, burgers, areas..."
                   className="w-full py-2.5 text-sm font-medium text-ink-900 placeholder:text-gray-400 outline-none"
                 />
               </div>
@@ -113,19 +154,38 @@ export default function HomePage() {
               </button>
             </form>
 
+            {/* Radius quick selector when coords are active */}
+            <div className="mt-5 flex flex-wrap items-center gap-2 text-xs">
+              <span className="font-semibold text-gray-400">Distance:</span>
+              {[3, 5, 10, 20, null].map((r) => (
+                <button
+                  key={String(r)}
+                  type="button"
+                  onClick={() => setRadiusKm(r)}
+                  className={`rounded-full px-3 py-1 font-bold transition ${
+                    radiusKm === r
+                      ? 'bg-brand-500 text-white'
+                      : 'border border-white/20 bg-white/5 text-gray-200 hover:bg-white/15'
+                  }`}
+                >
+                  {r ? `Within ${r} km` : 'Any Distance'}
+                </button>
+              ))}
+            </div>
+
             {/* Trust Stats */}
-            <div className="mt-8 flex flex-wrap gap-6 text-sm text-gray-300">
+            <div className="mt-7 flex flex-wrap gap-6 text-sm text-gray-300">
               <div className="flex items-center gap-2">
-                <Clock className="h-4 w-4 text-brand-400" />
-                <span><strong className="text-white">25 min</strong> avg delivery</span>
+                <MapIcon className="h-4 w-4 text-brand-400" />
+                <span><strong className="text-white">Interactive</strong> OSM Map</span>
               </div>
               <div className="flex items-center gap-2">
-                <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
-                <span><strong className="text-white">4.8/5</strong> customer rating</span>
+                <Clock className="h-4 w-4 text-brand-400" />
+                <span><strong className="text-white">Dynamic</strong> Distance ETA</span>
               </div>
               <div className="flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-emerald-400" />
-                <span><strong className="text-white">Live</strong> order tracking</span>
+                <span><strong className="text-white">Verified</strong> Branch Coords</span>
               </div>
             </div>
           </div>
@@ -133,18 +193,18 @@ export default function HomePage() {
       </section>
 
       {/* CATEGORIES */}
-      <section className="mx-auto max-w-7xl px-4 pt-12 sm:px-6 lg:px-8">
+      <section className="mx-auto max-w-7xl px-4 pt-10 sm:px-6 lg:px-8">
         <div className="flex items-end justify-between">
           <div>
             <h2 className="text-2xl font-extrabold tracking-tight text-ink-900">Explore Cuisines</h2>
-            <p className="mt-1 text-sm text-ink-500">Tap a craving to filter nearby restaurants</p>
+            <p className="mt-1 text-sm text-ink-500">Tap a category to filter nearby restaurants</p>
           </div>
           <Link href="/restaurants" className="inline-flex items-center gap-1 text-sm font-bold text-brand-500 hover:text-brand-600">
-            See all <ArrowRight className="h-4 w-4" />
+            Full Map <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
 
-        <div className="no-scrollbar mt-5 flex gap-3 overflow-x-auto pb-2">
+        <div className="no-scrollbar mt-4 flex gap-3 overflow-x-auto pb-2">
           <button
             onClick={() => setSelectedCategory('all')}
             className={`group flex shrink-0 flex-col items-center gap-2 rounded-2xl border px-4 py-3 transition ${
@@ -153,8 +213,8 @@ export default function HomePage() {
                 : 'border-gray-200 bg-white text-ink-800 hover:border-brand-300'
             }`}
           >
-            <div className={`flex h-14 w-14 items-center justify-center rounded-xl ${selectedCategory === 'all' ? 'bg-white/20' : 'bg-brand-50 text-brand-500'}`}>
-              <Sparkles className="h-6 w-6" />
+            <div className={`flex h-12 w-12 items-center justify-center rounded-xl ${selectedCategory === 'all' ? 'bg-white/20' : 'bg-brand-50 text-brand-500'}`}>
+              <Sparkles className="h-5 w-5" />
             </div>
             <span className="text-xs font-bold">All Food</span>
           </button>
@@ -171,7 +231,7 @@ export default function HomePage() {
                     : 'border-gray-200 bg-white text-ink-800 hover:border-brand-300'
                 }`}
               >
-                <div className="h-14 w-14 overflow-hidden rounded-xl bg-gray-100">
+                <div className="h-12 w-12 overflow-hidden rounded-xl bg-gray-100">
                   <img
                     src={cat.image_url || '/images/rest-cafe.jpg'}
                     alt={cat.name}
@@ -185,17 +245,51 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* INTERACTIVE NEARBY MAP PREVIEW */}
+      <section className="mx-auto max-w-7xl px-4 pt-10 sm:px-6 lg:px-8">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h2 className="flex items-center gap-2 text-2xl font-extrabold tracking-tight text-ink-900">
+              <MapIcon className="h-6 w-6 text-brand-500" />
+              {location.city ? `Restaurants in ${location.city}` : 'Explore Restaurants on Map'}
+            </h2>
+            <p className="mt-1 text-sm text-ink-500">
+              {location.source === 'none'
+                ? 'Showing all verified Karachi & Lahore branches. Pick your location for exact distances.'
+                : `${filteredRestaurants.length} kitchens found${radiusKm ? ` within ${radiusKm} km` : ''}`}
+            </p>
+          </div>
+          <Link href="/restaurants" className="btn-secondary !py-2 text-xs">
+            Open Split Map View <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+
+        <div className="mt-4 h-[380px] w-full">
+          <RestaurantMap
+            restaurants={filteredRestaurants}
+            userLat={location.lat}
+            userLng={location.lng}
+            radiusKm={radiusKm}
+            selectedRestaurantId={highlightedId}
+            onSelectRestaurant={(id) => setHighlightedId(id)}
+            onDetectLocation={detectLocation}
+          />
+        </div>
+      </section>
+
       {/* RESTAURANTS GRID */}
       <section className="mx-auto max-w-7xl px-4 pt-12 sm:px-6 lg:px-8">
         <div className="flex items-end justify-between">
           <div>
             <h2 className="text-2xl font-extrabold tracking-tight text-ink-900">
               {selectedCategory === 'all'
-                ? 'Top Rated Kitchens'
+                ? location.city
+                  ? `Nearby in ${location.city}`
+                  : 'All Partner Kitchens'
                 : `${categories.find((c) => c.slug === selectedCategory)?.name || ''} Spots`}
             </h2>
             <p className="mt-1 text-sm text-ink-500">
-              {filteredRestaurants.length} restaurants ready to cook fresh
+              {filteredRestaurants.length} restaurants matched
             </p>
           </div>
           {selectedCategory !== 'all' && (
@@ -215,7 +309,7 @@ export default function HomePage() {
           <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {[...Array(6)].map((_, i) => (
               <div key={i} className="overflow-hidden rounded-2xl border border-gray-100 bg-white">
-                <div className="h-48 animate-pulse bg-gray-200" />
+                <div className="h-44 animate-pulse bg-gray-200" />
                 <div className="space-y-2.5 p-4">
                   <div className="h-5 w-2/3 animate-pulse rounded bg-gray-200" />
                   <div className="h-3.5 w-1/2 animate-pulse rounded bg-gray-100" />
@@ -226,15 +320,27 @@ export default function HomePage() {
           </div>
         ) : filteredRestaurants.length === 0 ? (
           <div className="mt-6 rounded-2xl border border-dashed border-gray-300 bg-white p-12 text-center">
-            <p className="text-base font-bold text-ink-900">No restaurants match this category yet.</p>
-            <button onClick={() => setSelectedCategory('all')} className="btn-primary mt-4">
-              Show All Restaurants
-            </button>
+            <p className="text-base font-bold text-ink-900">
+              No restaurants found within {radiusKm || 'selected'} km of {location.displayLabel}.
+            </p>
+            <div className="mt-4 flex flex-wrap justify-center gap-3">
+              <button onClick={() => setRadiusKm(null)} className="btn-primary">
+                Expand to All Distances
+              </button>
+              <button onClick={() => setPickerOpen(true)} className="btn-secondary">
+                Change Location
+              </button>
+            </div>
           </div>
         ) : (
           <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {filteredRestaurants.map((rest) => (
-              <RestaurantCard key={rest.id} restaurant={rest} />
+              <RestaurantCard
+                key={rest.id}
+                restaurant={rest}
+                highlighted={highlightedId === rest.id}
+                onSelect={() => setHighlightedId(rest.id)}
+              />
             ))}
           </div>
         )}
@@ -243,14 +349,10 @@ export default function HomePage() {
       {/* TRENDING DISHES */}
       {popularItems.length > 0 && (
         <section className="mx-auto max-w-7xl px-4 pt-14 sm:px-6 lg:px-8">
-          <div className="flex items-end justify-between">
-            <div>
-              <h2 className="flex items-center gap-2 text-2xl font-extrabold tracking-tight text-ink-900">
-                <Flame className="h-6 w-6 text-brand-500" /> Trending Dishes
-              </h2>
-              <p className="mt-1 text-sm text-ink-500">Customer favorites ordered again and again</p>
-            </div>
-          </div>
+          <h2 className="flex items-center gap-2 text-2xl font-extrabold tracking-tight text-ink-900">
+            <Flame className="h-6 w-6 text-brand-500" /> Popular Dishes
+          </h2>
+          <p className="mt-1 text-sm text-ink-500">Tap any dish to customize options &amp; add to basket</p>
 
           <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {popularItems.map((item) => (
@@ -265,9 +367,9 @@ export default function HomePage() {
                     alt={item.name}
                     className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
                   />
-                  {item.original_price && item.original_price > item.price && (
-                    <span className="absolute left-3 top-3 rounded-full bg-brand-500 px-2.5 py-0.5 text-[11px] font-bold text-white">
-                      {Math.round(((item.original_price - item.price) / item.original_price) * 100)}% OFF
+                  {item.is_verified && (
+                    <span className="absolute left-3 top-3 rounded-full bg-emerald-600 px-2.5 py-0.5 text-[10px] font-bold text-white">
+                      Verified PKR
                     </span>
                   )}
                 </div>
@@ -277,14 +379,7 @@ export default function HomePage() {
                   </p>
                   <h3 className="mt-0.5 truncate text-sm font-extrabold text-ink-900">{item.name}</h3>
                   <div className="mt-3 flex items-center justify-between">
-                    <div>
-                      <span className="text-sm font-extrabold text-ink-900">{formatCurrency(item.price)}</span>
-                      {item.original_price && item.original_price > item.price && (
-                        <span className="ml-1.5 text-xs text-gray-400 line-through">
-                          {formatCurrency(item.original_price)}
-                        </span>
-                      )}
-                    </div>
+                    <span className="text-sm font-extrabold text-ink-900">{formatCurrency(item.price)}</span>
                     <button
                       type="button"
                       className="flex h-8 w-8 items-center justify-center rounded-xl bg-brand-50 text-brand-600 transition group-hover:bg-brand-500 group-hover:text-white"
@@ -309,10 +404,10 @@ export default function HomePage() {
                 <Tag className="h-3.5 w-3.5" /> Exclusive Offers
               </span>
               <h2 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">
-                Free delivery on orders Rs. 2,500+
+                Free delivery on orders Rs. 3,500+
               </h2>
               <p className="mt-2 text-sm text-brand-100 sm:text-base">
-                Plus save even more at checkout with promo codes <strong className="text-white">FOODIE10</strong> (10% off),{' '}
+                Save more at checkout with promo codes <strong className="text-white">FOODIE10</strong> (10% off),{' '}
                 <strong className="text-white">WELCOME200</strong>, or <strong className="text-white">EXPRESS50</strong>.
               </p>
             </div>
@@ -320,7 +415,7 @@ export default function HomePage() {
               href="/restaurants"
               className="inline-flex items-center gap-2 rounded-xl bg-white px-6 py-3.5 text-sm font-extrabold text-brand-600 shadow-lg transition hover:bg-brand-50"
             >
-              Order Now <ArrowRight className="h-4 w-4" />
+              Explore Map <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
         </div>

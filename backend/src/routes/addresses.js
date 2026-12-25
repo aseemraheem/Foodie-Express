@@ -10,16 +10,20 @@ const addressSchema = z.object({
   label: z.string().trim().min(1).max(40).default('Home'),
   street_address: z.string().trim().min(4, 'Street address is required').max(255),
   apartment: z.string().trim().max(80).optional().default(''),
+  neighborhood: z.string().trim().max(120).optional().default(''),
   city: z.string().trim().min(2, 'City is required').max(100),
   postal_code: z.string().trim().max(20).optional().default(''),
   delivery_instructions: z.string().trim().max(255).optional().default(''),
+  latitude: z.number().min(-90).max(90).nullable().optional(),
+  longitude: z.number().min(-180).max(180).nullable().optional(),
   is_default: z.boolean().optional().default(false),
 });
 
 router.get('/', async (req, res, next) => {
   try {
     const { rows } = await query(
-      `SELECT id, label, street_address, apartment, city, postal_code, delivery_instructions, is_default, created_at
+      `SELECT id, label, street_address, apartment, neighborhood, city, postal_code,
+              delivery_instructions, latitude, longitude, is_default, created_at
        FROM addresses WHERE user_id = $1
        ORDER BY is_default DESC, created_at DESC`,
       [req.user.id]
@@ -40,10 +44,17 @@ router.post('/', async (req, res, next) => {
         await client.query(`UPDATE addresses SET is_default = FALSE WHERE user_id = $1`, [req.user.id]);
       }
       const { rows } = await client.query(
-        `INSERT INTO addresses (user_id, label, street_address, apartment, city, postal_code, delivery_instructions, is_default)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
-         RETURNING id, label, street_address, apartment, city, postal_code, delivery_instructions, is_default, created_at`,
-        [req.user.id, data.label, data.street_address, data.apartment, data.city, data.postal_code, data.delivery_instructions, shouldBeDefault]
+        `INSERT INTO addresses (
+           user_id, label, street_address, apartment, neighborhood, city, postal_code,
+           delivery_instructions, latitude, longitude, is_default
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+         RETURNING id, label, street_address, apartment, neighborhood, city, postal_code,
+                   delivery_instructions, latitude, longitude, is_default, created_at`,
+        [
+          req.user.id, data.label, data.street_address, data.apartment, data.neighborhood,
+          data.city, data.postal_code, data.delivery_instructions,
+          data.latitude ?? null, data.longitude ?? null, shouldBeDefault,
+        ]
       );
       return rows[0];
     });
@@ -62,11 +73,17 @@ router.put('/:id', async (req, res, next) => {
       }
       const { rows } = await client.query(
         `UPDATE addresses
-         SET label=$1, street_address=$2, apartment=$3, city=$4, postal_code=$5,
-             delivery_instructions=$6, is_default=CASE WHEN $7 THEN TRUE ELSE is_default END
-         WHERE id=$8 AND user_id=$9
-         RETURNING id, label, street_address, apartment, city, postal_code, delivery_instructions, is_default, created_at`,
-        [data.label, data.street_address, data.apartment, data.city, data.postal_code, data.delivery_instructions, data.is_default, req.params.id, req.user.id]
+         SET label=$1, street_address=$2, apartment=$3, neighborhood=$4, city=$5, postal_code=$6,
+             delivery_instructions=$7, latitude=$8, longitude=$9,
+             is_default=CASE WHEN $10 THEN TRUE ELSE is_default END
+         WHERE id=$11 AND user_id=$12
+         RETURNING id, label, street_address, apartment, neighborhood, city, postal_code,
+                   delivery_instructions, latitude, longitude, is_default, created_at`,
+        [
+          data.label, data.street_address, data.apartment, data.neighborhood, data.city,
+          data.postal_code, data.delivery_instructions, data.latitude ?? null, data.longitude ?? null,
+          data.is_default, req.params.id, req.user.id,
+        ]
       );
       return rows[0];
     });
@@ -85,7 +102,8 @@ router.patch('/:id/default', async (req, res, next) => {
       await client.query(`UPDATE addresses SET is_default = FALSE WHERE user_id = $1`, [req.user.id]);
       const { rows } = await client.query(
         `UPDATE addresses SET is_default = TRUE WHERE id = $1 AND user_id = $2
-         RETURNING id, label, street_address, apartment, city, postal_code, delivery_instructions, is_default, created_at`,
+         RETURNING id, label, street_address, apartment, neighborhood, city, postal_code,
+                   delivery_instructions, latitude, longitude, is_default, created_at`,
         [req.params.id, req.user.id]
       );
       return rows[0];
