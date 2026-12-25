@@ -128,7 +128,7 @@ export function LocationProvider({ children }: { children: React.ReactNode }) {
               display_name: string;
               supported_city_match: string | null;
             }>(`/locations/reverse?lat=${lat}&lng=${lng}`, { auth: false });
-            const resolvedCity = rev.supported_city_match || rev.city || 'Karachi';
+            const resolvedCity = rev.supported_city_match || rev.city || 'Detected Location';
             const hood = rev.neighborhood || '';
             persist({
               city: resolvedCity,
@@ -143,14 +143,16 @@ export function LocationProvider({ children }: { children: React.ReactNode }) {
             setDetecting(false);
             resolve(true);
           } catch {
+            // NEVER pretend user is in Karachi if reverse-geocoding fails!
             persist({
-              city: 'Karachi',
-              neighborhood: 'Detected Area',
+              city: 'GPS Location',
+              neighborhood: '',
               lat,
               lng,
-              displayLabel: `${lat.toFixed(3)}, ${lng.toFixed(3)}`,
+              displayLabel: `${lat.toFixed(4)}, ${lng.toFixed(4)}`,
               source: 'gps',
             });
+            setRadiusKm((prev) => prev || 5);
             setPickerOpen(false);
             setDetecting(false);
             resolve(true);

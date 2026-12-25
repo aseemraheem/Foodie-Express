@@ -82,11 +82,12 @@ router.get('/reverse', async (req, res) => {
     const rawCity =
       addr.city ||
       addr.town ||
+      addr.village ||
       addr.county ||
       addr.state_district ||
       fallback?.city ||
-      'Karachi';
-    const city = fallback?.city || rawCity.replace(/\s+(Division|District|City|Cantonment)$/i, '').trim();
+      '';
+    const city = fallback?.city || rawCity.replace(/\s+(Division|District|City|Cantonment|Tehsil)$/i, '').trim() || 'Detected Location';
     const neighborhood =
       addr.suburb ||
       addr.neighbourhood ||
@@ -172,7 +173,8 @@ router.get('/search', async (req, res) => {
     const data = await resp.json();
     const remoteMatches = (Array.isArray(data) ? data : []).map((item) => {
       const a = item.address || {};
-      const city = a.city || a.town || a.county || a.state_district || 'Karachi';
+      const rawC = a.city || a.town || a.village || a.county || a.state_district || '';
+      const city = rawC.replace(/\s+(Division|District|City|Cantonment|Tehsil)$/i, '').trim() || String(item.name || q);
       const neighborhood = a.suburb || a.neighbourhood || a.quarter || a.road || '';
       return {
         label: item.display_name,

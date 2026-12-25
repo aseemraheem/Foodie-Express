@@ -11,6 +11,7 @@ import {
   Search,
   MapPin,
   ChevronDown,
+  Smartphone,
 } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
 import { NotificationBell } from './NotificationBell';
@@ -67,6 +68,17 @@ export function Navbar() {
             }`}
           >
             Explore Map
+          </Link>
+          <Link
+            href="/download"
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition ${
+              pathname.startsWith('/download')
+                ? 'bg-brand-50 text-brand-600'
+                : 'text-ink-600 hover:bg-gray-50 hover:text-ink-900'
+            }`}
+          >
+            <Smartphone className="h-4 w-4 text-brand-500" />
+            Get App
           </Link>
           {user && (
             <Link

@@ -30,7 +30,7 @@ export function LocationPickerModal() {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchResult[]>([]);
   const [searching, setSearching] = useState(false);
-  const [selectedCity, setSelectedCity] = useState('Karachi');
+  const [selectedCity, setSelectedCity] = useState('');
 
   useEffect(() => {
     if (pickerOpen && location.city) {
@@ -107,14 +107,14 @@ export function LocationPickerModal() {
           {/* Address Search (Nominatim + local presets) */}
           <div>
             <label className="text-xs font-bold uppercase tracking-wider text-ink-500">
-              Search Area, Street or Landmark (Pakistan)
+              Search ANY City, Town, Area or Street in Pakistan
             </label>
             <div className="relative mt-1.5">
               <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="e.g., Clifton, Boat Basin, Gulshan, SMCHS, Gulberg..."
+                placeholder="Type any city or area (e.g., Sukkur, Multan, Quetta, Gilgit, Peshawar, Hyderabad...)"
                 className="input-field !pl-10"
               />
               {searching && (

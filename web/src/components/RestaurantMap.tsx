@@ -18,7 +18,7 @@ interface Props {
   onMapCenterChange?: (lat: number, lng: number) => void;
 }
 
-const DEFAULT_CENTER: [number, number] = [24.8607, 67.0011]; // Karachi fallback view center only (never assumed as user address)
+const DEFAULT_CENTER: [number, number] = [30.3753, 69.3451]; // Center of Pakistan when no user location is set
 
 export default function RestaurantMap({
   restaurants,
@@ -45,7 +45,7 @@ export default function RestaurantMap({
 
     const map = L.map(containerRef.current, {
       center: initialCenter,
-      zoom: userLat != null ? 13 : 12,
+      zoom: userLat != null ? 13 : 5,
       zoomControl: false,
     });
 
@@ -117,25 +117,52 @@ export default function RestaurantMap({
         bounds.push(pos);
 
         const isSelected = selectedRestaurantId === r.id;
-        const outside = b.is_deliverable_here === false;
+        const isOsm = r.source === 'osm_live';
+        const outside = !isOsm && b.is_deliverable_here === false;
         const safeName = r.name.replace(/</g, '&lt;').replace(/>/g, '&gt;');
-        const safeBranch = (b.branch_name || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-        const ratingLabel =
-          Number(r.review_count) > 0 && Number(r.rating) > 0
+        const safeBranch = (b.branch_name || b.city || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const ratingLabel = isOsm
+          ? 'Live Map · OSM'
+          : Number(r.review_count) > 0 && Number(r.rating) > 0
             ? `★ ${Number(r.rating).toFixed(1)} (${r.review_count})`
-            : 'No verified reviews';
+            : 'Partner Kitchen';
         const distLabel = b.distance_km != null ? formatDistance(b.distance_km) : '';
+        const gmapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${pos[0]},${pos[1]}`)}`;
+        const osmUrl = r.source_url || `https://www.openstreetmap.org/?mlat=${pos[0]}&mlon=${pos[1]}#map=17/${pos[0]}/${pos[1]}`;
 
         const icon = L.divIcon({
           className: 'fe-rest-marker-wrap',
           html: `<div class="fe-rest-pin ${isSelected ? 'active' : ''} ${outside ? 'outside' : ''}">
-            <span class="fe-rest-dot"></span>
+            <span class="fe-rest-dot" style="${isOsm ? 'background:#0284c7' : ''}"></span>
             <span class="fe-rest-label">${safeName}</span>
           </div>`,
           iconAnchor: [16, 16],
         });
 
-        const popupHtml = `
+        const popupHtml = isOsm
+          ? `
+          <div style="width:230px;font-family:system-ui,-apple-system,sans-serif">
+            <img src="${r.image_url}" alt="${safeName}" style="width:100%;height:105px;object-fit:cover;border-radius:10px;margin-bottom:8px" />
+            <div style="font-weight:800;font-size:14px;color:#111827;line-height:1.2">${safeName}</div>
+            <div style="font-size:11px;color:#6B7280;margin-top:2px">${safeBranch}</div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:11px;font-weight:700">
+              <span style="color:#0284c7">${ratingLabel}</span>
+              ${distLabel ? `<span style="color:#E21B70">${distLabel}</span>` : ''}
+            </div>
+            <div style="font-size:11px;color:#475569;margin-top:4px">
+              Menu not onboarded yet · Real OSM location
+            </div>
+            <div style="display:flex;gap:6px;margin-top:8px">
+              <a href="${osmUrl}" target="_blank" rel="noreferrer" style="flex:1;text-align:center;background:#0284c7;color:#fff;padding:7px 8px;border-radius:8px;font-size:11px;font-weight:800;text-decoration:none">
+                OpenStreetMap
+              </a>
+              <a href="${gmapsUrl}" target="_blank" rel="noreferrer" style="flex:1;text-align:center;background:#111827;color:#fff;padding:7px 8px;border-radius:8px;font-size:11px;font-weight:800;text-decoration:none">
+                Directions
+              </a>
+            </div>
+          </div>
+        `
+          : `
           <div style="width:220px;font-family:system-ui,-apple-system,sans-serif">
             <img src="${r.image_url}" alt="${safeName}" style="width:100%;height:110px;object-fit:cover;border-radius:10px;margin-bottom:8px" />
             <div style="font-weight:800;font-size:14px;color:#111827;line-height:1.2">${safeName}</div>

@@ -39,6 +39,7 @@ export default function HomePage() {
   const [selectedItem, setSelectedItem] = useState<FoodItem | null>(null);
   const [selectedBranchId, setSelectedBranchId] = useState<string | null>(null);
   const [closestDistanceKm, setClosestDistanceKm] = useState<number | null>(null);
+  const [osmCount, setOsmCount] = useState(0);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -68,13 +69,21 @@ export default function HomePage() {
         if (location.city && location.source !== 'gps') iqs.set('city', location.city);
 
         const [restRes, itemRes] = await Promise.all([
-          apiRequest<{ restaurants: Restaurant[]; closest_distance_km?: number | null }>(`/restaurants?${qs.toString()}`, { auth: false }),
+          apiRequest<{ restaurants: Restaurant[]; closest_distance_km?: number | null; osm_count?: number }>(`/restaurants?${qs.toString()}`, { auth: false }),
           apiRequest<{ items: FoodItem[] }>(`/food-items?${iqs.toString()}`, { auth: false }),
         ]);
         if (!active) return;
-        setRestaurants(restRes.restaurants || []);
+        const list = restRes.restaurants || [];
+        setRestaurants(list);
+        setOsmCount(restRes.osm_count || 0);
         setClosestDistanceKm(restRes.closest_distance_km ?? null);
-        setPopularItems((itemRes.items || []).slice(0, 8));
+        // Only show popular items from cities matching the active GPS/search results when user chose a location
+        if (location.lat != null && location.lng != null) {
+          const matchedRestIds = new Set(list.filter((r) => r.source !== 'osm_live').map((r) => r.id));
+          setPopularItems((itemRes.items || []).filter((it) => matchedRestIds.has(it.restaurant_id)).slice(0, 8));
+        } else {
+          setPopularItems((itemRes.items || []).slice(0, 8));
+        }
       } catch (err) {
         if (active) setError(err instanceof Error ? err.message : 'Unable to load restaurants.');
       } finally {
@@ -135,7 +144,7 @@ export default function HomePage() {
             </h1>
 
             <p className="mt-4 text-base leading-relaxed text-gray-300 sm:text-lg">
-              Explore verified restaurants in Karachi, Lahore &amp; across Pakistan with live distance calculation, interactive maps, customized menus, and real-time order updates.
+              Live GPS food discovery across <strong>all of Pakistan</strong> — cities, towns, and local areas. See real nearby restaurants on the interactive map with exact distances, directions, and complete menus from onboarded partner kitchens.
             </p>
 
             {/* Search Bar */}
@@ -149,7 +158,7 @@ export default function HomePage() {
                   type="text"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder="Search Kolachi, Tandoori Hut, biryani, burgers, areas..."
+                  placeholder="Search any restaurant, biryani, BBQ, pizza, or city..."
                   className="w-full py-2.5 text-sm font-medium text-ink-900 placeholder:text-gray-400 outline-none"
                 />
               </div>
@@ -259,8 +268,8 @@ export default function HomePage() {
             </h2>
             <p className="mt-1 text-sm text-ink-500">
               {location.source === 'none'
-                ? 'Showing all verified Karachi & Lahore branches. Pick your location for exact distances.'
-                : `${filteredRestaurants.length} kitchens found${radiusKm ? ` within ${radiusKm} km` : ''}`}
+                ? 'Live across all of Pakistan. Tap "Use GPS" or pick any city/town for exact nearby restaurants.'
+                : `${filteredRestaurants.length} restaurants found${radiusKm ? ` within ${radiusKm} km` : ''}${osmCount > 0 ? ` (${osmCount} live from OpenStreetMap)` : ''}`}
             </p>
           </div>
           <Link href="/restaurants" className="btn-secondary !py-2 text-xs">
@@ -302,6 +311,14 @@ export default function HomePage() {
             </button>
           )}
         </div>
+
+        {osmCount > 0 && (
+          <div className="mt-4 rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-xs font-medium text-sky-900">
+            <strong>Pakistan-wide live discovery active:</strong> Showing real nearby restaurants from OpenStreetMap for{' '}
+            <strong>{location.displayLabel}</strong>. Partner kitchens include full menus &amp; online ordering;{' '}
+            <span className="font-bold text-sky-700">Live Map · OSM</span> places link to real map coordinates &amp; directions while their menu awaits owner onboarding.
+          </div>
+        )}
 
         {error && (
           <div className="mt-6 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm font-medium text-rose-700">

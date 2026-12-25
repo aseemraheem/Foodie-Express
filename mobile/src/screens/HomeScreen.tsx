@@ -11,6 +11,7 @@ import {
   ScrollView,
   RefreshControl,
   Alert,
+  Linking,
 } from 'react-native';
 import * as Location from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
@@ -33,7 +34,7 @@ export function HomeScreen({ navigation }: any) {
   const [selectedCat, setSelectedCat] = useState('all');
   const [radiusKm, setRadiusKm] = useState<number | null>(5);
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
-  const [locationLabel, setLocationLabel] = useState('Tap GPS to detect nearby');
+  const [locationLabel, setLocationLabel] = useState('All Pakistan · Tap GPS for nearby');
   const [detecting, setDetecting] = useState(false);
 
   const [restaurants, setRestaurants] = useState<any[]>([]);
@@ -133,7 +134,7 @@ export function HomeScreen({ navigation }: any) {
             value={search}
             onChangeText={setSearch}
             onSubmitEditing={() => load(search)}
-            placeholder="Search Kolachi, Biryani, BBQ, area..."
+            placeholder="Search restaurants, Biryani, BBQ, Pizza, city..."
             placeholderTextColor={COLORS.muted}
             style={styles.searchInput}
           />
@@ -208,12 +209,33 @@ export function HomeScreen({ navigation }: any) {
           }
           renderItem={({ item }) => {
             const isExpanded = expandedMenuId === item.id;
+            const isOsm = item.source === 'osm_live';
             const inlineMenu = item.menu || [];
+            const lat = item.branch?.latitude;
+            const lng = item.branch?.longitude;
+            const openOsmOrDirections = () => {
+              const target =
+                item.source_url ||
+                (lat != null && lng != null
+                  ? `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`
+                  : null);
+              if (target) {
+                Linking.openURL(target).catch(() =>
+                  Alert.alert(item.name, item.address || 'Real location mapped via OpenStreetMap.')
+                );
+              } else {
+                Alert.alert(item.name, `${item.address || ''}\n\nLive OpenStreetMap place — menu pending owner onboarding.`);
+              }
+            };
             return (
               <View style={styles.card}>
                 <TouchableOpacity
                   activeOpacity={0.88}
-                  onPress={() => navigation.navigate('RestaurantDetail', { id: item.slug || item.id, name: item.name, branchId: item.branch?.id })}
+                  onPress={() =>
+                    isOsm
+                      ? openOsmOrDirections()
+                      : navigation.navigate('RestaurantDetail', { id: item.slug || item.id, name: item.name, branchId: item.branch?.id })
+                  }
                 >
                   <Image source={{ uri: resolveImage(item.image_url) }} style={styles.cardImage} />
                   <View style={styles.cardBody}>
@@ -227,14 +249,24 @@ export function HomeScreen({ navigation }: any) {
                     </View>
                     <Text style={styles.cuisine}>{item.cuisine_type}</Text>
                     {item.branch?.branch_name ? (
-                      <Text style={styles.branchText}>{item.branch.branch_name} · {item.branch.city}</Text>
+                      <Text style={styles.branchText}>
+                        {isOsm ? 'Live Map · OSM · ' : ''}
+                        {item.branch.branch_name} · {item.branch.city}
+                      </Text>
                     ) : null}
                     <View style={[styles.rowBetween, { marginTop: 8 }]}>
                       <Text style={styles.meta}>
-                        {item.eta_min ?? item.delivery_time_min}–{item.eta_max ?? item.delivery_time_max} min · {formatCurrency(item.dynamic_delivery_fee ?? item.delivery_fee)} fee
+                        {isOsm
+                          ? item.address || 'Real OpenStreetMap location'
+                          : `${item.eta_min ?? item.delivery_time_min}–${item.eta_max ?? item.delivery_time_max} min · ${formatCurrency(item.dynamic_delivery_fee ?? item.delivery_fee)} fee`}
                       </Text>
-                      <Text style={[styles.openBadge, { color: item.is_deliverable_here === false ? COLORS.danger : COLORS.success }]}>
-                        {item.is_deliverable_here === false ? 'Outside Zone' : 'Delivers Here'}
+                      <Text
+                        style={[
+                          styles.openBadge,
+                          { color: isOsm ? '#0284c7' : item.is_deliverable_here === false ? COLORS.danger : COLORS.success },
+                        ]}
+                      >
+                        {isOsm ? 'Open Map' : item.is_deliverable_here === false ? 'Outside Zone' : 'Delivers Here'}
                       </Text>
                     </View>
                   </View>

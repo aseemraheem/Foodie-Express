@@ -1,0 +1,83 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/build-android-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Mobile App Dependencies
+        working-directory: mobile
+        run: npm install --legacy-peer-deps
+
+      - name: Generate Native Android Project (Expo Prebuild)
+        working-directory: mobile
+        env:
+          CI: '1'
+        run: npx expo prebuild --platform android --non-interactive
+
+      - name: Build Installable Android APK (Debug Signed)
+        working-directory: mobile/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Prepare APK Artifact
+        run: |
+          cp mobile/android/app/build/outputs/apk/debug/app-debug.apk FoodieExpress.apk
+          ls -lh FoodieExpress.apk
+
+      - name: Upload APK Workflow Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FoodieExpress-Android-APK
+          path: FoodieExpress.apk
+          retention-days: 90
+
+      - name: Publish APK to GitHub Release (android-latest)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-latest
+          name: 'Foodie Express Android App (Latest APK)'
+          body: |
+            Installable Android APK for **FOODIE EXPRESS** — built automatically from the Expo React Native mobile project.
+
+            **Developer:** Aseem Raheem (`aseemraheem10@gmail.com`)
+            **Live Website:** https://foodie-express-sage.vercel.app/
+            **Live Backend API:** https://foodie-express-api.vercel.app/api
+
+            ### How to Install on Android
+            1. Download `FoodieExpress.apk` to your phone.
+            2. Tap the downloaded APK file.
+            3. Allow "Install from unknown sources" if prompted.
+            4. Open **Foodie Express** and allow GPS Location access to discover nearby restaurants across all of Pakistan!
+          files: FoodieExpress.apk
+          make_latest: 'true'

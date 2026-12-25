@@ -14,7 +14,7 @@ export function Footer() {
               OpenStreetMap view, complete menus, live order tracking, and a role-protected owner admin console.
             </p>
             <div className="mt-5 flex flex-wrap gap-4 text-xs text-gray-400">
-              <span className="inline-flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5 text-brand-400" /> Karachi · Lahore · Pakistan</span>
+              <span className="inline-flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5 text-brand-400" /> All Across Pakistan (Live GPS)</span>
               <span className="inline-flex items-center gap-1.5"><Mail className="h-3.5 w-3.5 text-brand-400" /> aseemraheem10@gmail.com</span>
               <span className="inline-flex items-center gap-1.5"><Phone className="h-3.5 w-3.5 text-brand-400" /> Installable Mobile App</span>
             </div>
@@ -24,8 +24,9 @@ export function Footer() {
             <h4 className="text-sm font-bold text-white">Explore</h4>
             <ul className="mt-3 space-y-2.5 text-sm">
               <li><Link href="/restaurants" className="hover:text-brand-400 transition">Explore Map</Link></li>
-              <li><Link href="/restaurants?category=biryani" className="hover:text-brand-400 transition">Karachi Biryani</Link></li>
+              <li><Link href="/restaurants?category=biryani" className="hover:text-brand-400 transition">Biryani &amp; Pulao</Link></li>
               <li><Link href="/restaurants?category=bbq-grill" className="hover:text-brand-400 transition">BBQ &amp; Grills</Link></li>
+              <li><Link href="/download" className="text-emerald-400 font-semibold hover:text-emerald-300 transition">Download Mobile App</Link></li>
               <li><Link href="/about" className="inline-flex items-center gap-1 text-brand-300 hover:text-brand-400 transition"><Code2 className="h-3.5 w-3.5" /> About &amp; Credits</Link></li>
             </ul>
           </div>

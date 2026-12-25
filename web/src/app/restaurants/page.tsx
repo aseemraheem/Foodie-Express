@@ -37,6 +37,7 @@ function RestaurantsContent() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [closestDistanceKm, setClosestDistanceKm] = useState<number | null>(null);
+  const [osmCount, setOsmCount] = useState(0);
   const [selectedItem, setSelectedItem] = useState<FoodItem | null>(null);
   const [selectedBranchId, setSelectedBranchId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -66,11 +67,12 @@ function RestaurantsContent() {
         if (openOnly) qs.set('open', 'true');
         if (deliverableOnly) qs.set('deliverable_only', 'true');
 
-        const data = await apiRequest<{ restaurants: Restaurant[]; closest_distance_km?: number | null }>(
+        const data = await apiRequest<{ restaurants: Restaurant[]; closest_distance_km?: number | null; osm_count?: number }>(
           `/restaurants?${qs.toString()}`,
           { auth: false, signal: controller.signal }
         );
         setRestaurants(data.restaurants || []);
+        setOsmCount(data.osm_count || 0);
         setClosestDistanceKm(data.closest_distance_km ?? null);
       } catch {
         // ignore abort
@@ -90,7 +92,7 @@ function RestaurantsContent() {
         `/locations/reverse?lat=${lat}&lng=${lng}`,
         { auth: false }
       );
-      const c = rev.supported_city_match || rev.city || location.city || 'Karachi';
+      const c = rev.supported_city_match || rev.city || 'Detected Location';
       setManualLocation({
         city: c,
         neighborhood: rev.neighborhood || '',
@@ -99,7 +101,7 @@ function RestaurantsContent() {
         label: rev.neighborhood ? `${rev.neighborhood}, ${c}` : c,
       });
     } catch {
-      setManualLocation({ city: location.city || 'Karachi', neighborhood: 'Map Area', lat, lng });
+      setManualLocation({ city: 'GPS Location', neighborhood: 'Map Area', lat, lng, label: `${lat.toFixed(3)}, ${lng.toFixed(3)}` });
     }
   };
 
@@ -122,7 +124,7 @@ function RestaurantsContent() {
             </button>
           </div>
           <p className="mt-1 text-sm text-ink-500">
-            {restaurants.length} kitchens found · Interactive map &amp; list sync automatically.
+            {restaurants.length} restaurants found{osmCount > 0 ? ` (${osmCount} live via OpenStreetMap)` : ''} · Drag the map anywhere in Pakistan &amp; tap &quot;Search This Area&quot;.
           </p>
         </div>
 
@@ -255,6 +257,12 @@ function RestaurantsContent() {
           </div>
         </div>
       </div>
+
+      {osmCount > 0 && (
+        <div className="mt-4 rounded-2xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-xs font-medium text-sky-900">
+          Showing <strong>{osmCount} live OpenStreetMap locations</strong> near <strong>{location.displayLabel}</strong> alongside onboarded partner kitchens. Live OSM places show real coordinates, hours &amp; directions — online ordering &amp; menus become active once the owner is onboarded in Admin.
+        </div>
+      )}
 
       {/* Main Layout */}
       <div className={`mt-6 grid gap-6 ${viewMode === 'split' ? 'lg:grid-cols-12' : 'grid-cols-1'}`}>
