@@ -56,12 +56,12 @@ export function NotificationBell() {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-gray-200 bg-white text-ink-700 transition hover:border-brand-300 hover:bg-brand-50"
+        className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 text-white transition active:bg-white/25 md:h-10 md:w-10 md:border md:border-gray-200 md:bg-white md:text-ink-700 md:hover:border-brand-300 md:hover:bg-brand-50"
         aria-label="Notifications"
       >
         <Bell className="h-4 w-4" />
         {unread > 0 && (
-          <span className="absolute -right-1 -top-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-brand-500 px-1 text-[10px] font-bold text-white">
+          <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-ink-950 px-1 text-[10px] font-bold text-white md:h-5 md:min-w-[20px] md:bg-brand-500">
             {unread > 9 ? '9+' : unread}
           </span>
         )}
@@ -70,7 +70,7 @@ export function NotificationBell() {
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 z-50 mt-2 w-80 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xl animate-pop-in">
+          <div className="fixed left-3 right-3 top-16 z-50 overflow-hidden rounded-2xl border border-gray-200 bg-white text-ink-900 shadow-2xl animate-pop-in md:absolute md:left-auto md:right-0 md:top-auto md:mt-2 md:w-80">
             <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3">
               <span className="text-sm font-extrabold text-ink-900">Notifications</span>
               {unread > 0 && (

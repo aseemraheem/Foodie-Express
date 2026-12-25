@@ -31,7 +31,9 @@ function RestaurantsContent() {
   const [sort, setSort] = useState('nearest');
   const [openOnly, setOpenOnly] = useState(false);
   const [deliverableOnly, setDeliverableOnly] = useState(false);
-  const [viewMode, setViewMode] = useState<'split' | 'list' | 'map'>('split');
+  const [viewMode, setViewMode] = useState<'split' | 'list' | 'map'>(
+    params.get('view') === 'map' ? 'map' : 'list'
+  );
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
 
   const [categories, setCategories] = useState<Category[]>([]);
@@ -265,7 +267,7 @@ function RestaurantsContent() {
       )}
 
       {/* Main Layout */}
-      <div className={`mt-6 grid gap-6 ${viewMode === 'split' ? 'lg:grid-cols-12' : 'grid-cols-1'}`}>
+      <div className={`mt-5 grid gap-5 ${viewMode === 'split' ? 'lg:grid-cols-12' : 'grid-cols-1'}`}>
         {viewMode !== 'map' && (
           <div className={viewMode === 'split' ? 'lg:col-span-7' : ''}>
             {loading ? (

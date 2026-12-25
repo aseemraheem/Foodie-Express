@@ -4,7 +4,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AuthProvider } from './src/context/AuthContext';
 import { CartProvider, useCart } from './src/context/CartContext';
 import { HomeScreen } from './src/screens/HomeScreen';
@@ -36,21 +36,31 @@ function HomeStack() {
 
 function Tabs() {
   const { cart } = useCart();
+  const insets = useSafeAreaInsets();
+  const bottomPad = Math.max(insets.bottom, 6);
+
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
         headerTitleStyle: { fontWeight: '800', color: COLORS.dark },
         tabBarActiveTintColor: COLORS.brand,
         tabBarInactiveTintColor: COLORS.muted,
-        tabBarStyle: { borderTopColor: COLORS.border, paddingBottom: 4, height: 60 },
-        tabBarIcon: ({ color, size }) => {
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '700' },
+        tabBarStyle: {
+          borderTopColor: COLORS.border,
+          paddingTop: 6,
+          paddingBottom: bottomPad,
+          height: 56 + bottomPad,
+          backgroundColor: COLORS.white,
+        },
+        tabBarIcon: ({ color, size, focused }) => {
           const map: Record<string, keyof typeof Ionicons.glyphMap> = {
-            Home: 'restaurant',
-            Cart: 'bag-handle',
-            Orders: 'receipt',
-            Profile: 'person',
+            Home: focused ? 'home' : 'home-outline',
+            Cart: focused ? 'bag-handle' : 'bag-handle-outline',
+            Orders: focused ? 'receipt' : 'receipt-outline',
+            Profile: focused ? 'person' : 'person-outline',
           };
-          return <Ionicons name={map[route.name] || 'ellipse'} size={size} color={color} />;
+          return <Ionicons name={map[route.name] || 'ellipse'} size={size - 1} color={color} />;
         },
       })}
     >
@@ -76,7 +86,7 @@ export default function App() {
       <AuthProvider>
         <CartProvider>
           <NavigationContainer>
-            <StatusBar style="light" />
+            <StatusBar style="light" backgroundColor={COLORS.brand} />
             <Tabs />
           </NavigationContainer>
         </CartProvider>
