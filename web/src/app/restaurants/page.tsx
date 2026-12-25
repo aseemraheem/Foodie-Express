@@ -39,7 +39,6 @@ function RestaurantsContent() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [closestDistanceKm, setClosestDistanceKm] = useState<number | null>(null);
-  const [osmCount, setOsmCount] = useState(0);
   const [selectedItem, setSelectedItem] = useState<FoodItem | null>(null);
   const [selectedBranchId, setSelectedBranchId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -69,12 +68,11 @@ function RestaurantsContent() {
         if (openOnly) qs.set('open', 'true');
         if (deliverableOnly) qs.set('deliverable_only', 'true');
 
-        const data = await apiRequest<{ restaurants: Restaurant[]; closest_distance_km?: number | null; osm_count?: number }>(
+        const data = await apiRequest<{ restaurants: Restaurant[]; closest_distance_km?: number | null }>(
           `/restaurants?${qs.toString()}`,
           { auth: false, signal: controller.signal }
         );
         setRestaurants(data.restaurants || []);
-        setOsmCount(data.osm_count || 0);
         setClosestDistanceKm(data.closest_distance_km ?? null);
       } catch {
         // ignore abort
@@ -126,7 +124,7 @@ function RestaurantsContent() {
             </button>
           </div>
           <p className="mt-1 text-sm text-ink-500">
-            {restaurants.length} restaurants found{osmCount > 0 ? ` (${osmCount} live via OpenStreetMap)` : ''} · Drag the map anywhere in Pakistan &amp; tap &quot;Search This Area&quot;.
+            {restaurants.length} restaurants found · Browse list or tap Map view anytime.
           </p>
         </div>
 
@@ -259,12 +257,6 @@ function RestaurantsContent() {
           </div>
         </div>
       </div>
-
-      {osmCount > 0 && (
-        <div className="mt-4 rounded-2xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-xs font-medium text-sky-900">
-          Showing <strong>{osmCount} live OpenStreetMap locations</strong> near <strong>{location.displayLabel}</strong> alongside onboarded partner kitchens. Live OSM places show real coordinates, hours &amp; directions — online ordering &amp; menus become active once the owner is onboarded in Admin.
-        </div>
-      )}
 
       {/* Main Layout */}
       <div className={`mt-5 grid gap-5 ${viewMode === 'split' ? 'lg:grid-cols-12' : 'grid-cols-1'}`}>

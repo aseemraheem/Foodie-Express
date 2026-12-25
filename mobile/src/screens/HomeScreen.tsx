@@ -11,7 +11,6 @@ import {
   ScrollView,
   RefreshControl,
   Alert,
-  Linking,
   useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -130,7 +129,6 @@ export function HomeScreen({ navigation }: any) {
   }, [selectedCat, coords, radiusKm]);
 
   const visibleRestaurants = restaurants.filter((item) => {
-    if (quickFilter === 'partners' && item.source === 'osm_live') return false;
     if (quickFilter === 'top' && !(Number(item.rating) >= 4 || item.is_featured)) return false;
     if (quickFilter === 'near' && item.distance_km != null && item.distance_km > 3) return false;
     return true;
@@ -332,45 +330,26 @@ export function HomeScreen({ navigation }: any) {
           }
           renderItem={({ item }) => {
             const isExpanded = expandedMenuId === item.id;
-            const isOsm = item.source === 'osm_live';
             const inlineMenu = item.menu || [];
-            const lat = item.branch?.latitude;
-            const lng = item.branch?.longitude;
-            const openDirections = () => {
-              const target =
-                item.source_url ||
-                (lat != null && lng != null
-                  ? `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`
-                  : null);
-              if (target) {
-                Linking.openURL(target).catch(() =>
-                  Alert.alert(item.name, item.address || 'Real location via OpenStreetMap.')
-                );
-              }
-            };
 
             return (
               <View style={[styles.card, isTablet ? { flex: 1 } : { marginHorizontal: 16 }]}>
                 <TouchableOpacity
                   activeOpacity={0.9}
                   onPress={() =>
-                    isOsm
-                      ? openDirections()
-                      : navigation.navigate('RestaurantDetail', { id: item.slug || item.id, name: item.name, branchId: item.branch?.id })
+                    navigation.navigate('RestaurantDetail', { id: item.slug || item.id, name: item.name, branchId: item.branch?.id })
                   }
                 >
                   <View>
                     <Image source={{ uri: resolveImage(item.image_url) }} style={[styles.cardImage, { height: imgHeight }]} />
-                    <View style={[styles.sourceTag, { backgroundColor: isOsm ? '#0284C7' : COLORS.brand }]}>
-                      <Text style={styles.sourceTagText}>{isOsm ? 'OSM Live' : 'Order Online'}</Text>
+                    <View style={[styles.sourceTag, { backgroundColor: COLORS.brand }]}>
+                      <Text style={styles.sourceTagText}>Order Online</Text>
                     </View>
-                    {!isOsm && (
-                      <View style={styles.etaBadge}>
-                        <Text style={styles.etaText}>
-                          {item.eta_min ?? item.delivery_time_min}–{item.eta_max ?? item.delivery_time_max} min
-                        </Text>
-                      </View>
-                    )}
+                    <View style={styles.etaBadge}>
+                      <Text style={styles.etaText}>
+                        {item.eta_min ?? item.delivery_time_min}–{item.eta_max ?? item.delivery_time_max} min
+                      </Text>
+                    </View>
                   </View>
 
                   <View style={styles.cardBody}>
@@ -391,12 +370,10 @@ export function HomeScreen({ navigation }: any) {
 
                     <View style={[styles.rowBetween, { marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderColor: '#F3F4F6' }]}>
                       <Text style={styles.meta} numberOfLines={1}>
-                        {isOsm
-                          ? item.address || 'Directions available'
-                          : `${formatCurrency(item.dynamic_delivery_fee ?? item.delivery_fee)} delivery`}
+                        {formatCurrency(item.dynamic_delivery_fee ?? item.delivery_fee)} delivery
                       </Text>
-                      <Text style={[styles.statusText, { color: isOsm ? '#0284C7' : item.is_deliverable_here === false ? COLORS.danger : COLORS.success }]}>
-                        {isOsm ? 'View Place' : item.is_deliverable_here === false ? 'Outside Zone' : 'Delivers'}
+                      <Text style={[styles.statusText, { color: item.is_deliverable_here === false ? COLORS.danger : COLORS.success }]}>
+                        {item.is_deliverable_here === false ? 'Outside Zone' : 'Delivers'}
                       </Text>
                     </View>
                   </View>

@@ -97,7 +97,6 @@ export interface Restaurant {
   eta_min?: number;
   eta_max?: number;
   verification_status?: VerificationStatus;
-  source?: 'db' | 'osm_live';
   source_url?: string;
   menu_source_url?: string;
   verified_at?: string;

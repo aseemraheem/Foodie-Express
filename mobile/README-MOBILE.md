@@ -9,7 +9,7 @@
 ## Features Included
 - Real GPS location detection (`expo-location`) across **all of Pakistan**
 - Radius filters (`≤ 3 km`, `≤ 5 km`, `≤ 10 km`, `≤ 20 km`, `All`)
-- Nearby partner kitchens + live OpenStreetMap discovery for any Pakistani city/town
+- Nearby restaurants filtered accurately by GPS distance with full menus & prices
 - Complete inline expandable menus & restaurant details
 - Cart, checkout (Cash on Delivery), and order tracking
 - Profile & Developer credits (**Aseem Raheem**)

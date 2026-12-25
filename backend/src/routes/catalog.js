@@ -6,7 +6,6 @@ const {
   calculateDistanceDeliveryFee,
   estimateDeliveryTime,
 } = require('../utils/geo');
-const { discoverNearbyOsm } = require('../utils/overpass');
 
 const router = express.Router();
 
@@ -213,78 +212,6 @@ router.get('/restaurants', async (req, res, next) => {
       enriched = enriched.filter((r) => r.is_deliverable_here);
     }
 
-    // Mark DB partner records explicitly
-    const dbCount = enriched.length;
-    enriched = enriched.map((r) => ({ ...r, source: 'db' }));
-
-    // Pakistan-wide live OpenStreetMap Overpass discovery whenever coordinates are provided
-    // (ensures Sukkur, Multan, Peshawar, Quetta, Hyderabad, Islamabad, Skardu, or ANY town in Pakistan works live!)
-    let osmAdded = [];
-    if (hasCoords && !deliverableOnly && !featured && dbCount < 15) {
-      const osmRadius = Number.isFinite(radiusKm) && radiusKm > 0 ? Math.min(radiusKm, 20) : 8;
-      try {
-        const rawOsm = await discoverNearbyOsm({
-          lat: userLat,
-          lng: userLng,
-          radiusKm: osmRadius,
-          cityHint: req.query.city || '',
-          limit: 30,
-        });
-
-        const categoryKeywords = {
-          burgers: /burger|fast food|fried chicken|zinger|sandwich/i,
-          pizza: /pizza|italian/i,
-          biryani: /biryani|pulao|rice|pakistani|indian/i,
-          'bbq-grill': /bbq|barbecue|grill|tikka|kebab|kabab|karahi|sajji/i,
-          chinese: /chinese|asian|noodle|thai|wok|sushi/i,
-          pakistani: /pakistani|desi|karahi|nihari|haleem|shinwari|restaurant|family/i,
-          cafe: /cafe|coffee|tea|bakery|juice|beverage/i,
-          desserts: /dessert|bakery|cake|sweet|mithai|ice cream|waffle/i,
-          healthy: /salad|healthy|grill|subway|juice/i,
-          mexican: /mexican|taco|burrito|wrap/i,
-        };
-
-        const searchLower = search.toLowerCase();
-        const catRegex = category && category !== 'all' ? categoryKeywords[category] : null;
-
-        const normName = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-        const existingNorm = enriched.map((r) => ({
-          key: normName(r.name),
-          lat: r.branch?.latitude,
-          lng: r.branch?.longitude,
-        }));
-
-        for (const item of rawOsm) {
-          if (searchLower) {
-            const hay = `${item.name} ${item.cuisine_type} ${item.address}`.toLowerCase();
-            if (!hay.includes(searchLower)) continue;
-          }
-          if (catRegex) {
-            const hay = `${item.name} ${item.cuisine_type}`;
-            if (!catRegex.test(hay)) continue;
-          }
-          const ikey = normName(item.name);
-          const isDup = existingNorm.some((e) => {
-            if (!e.key || !ikey) return false;
-            const nameMatch = e.key === ikey || e.key.includes(ikey) || ikey.includes(e.key);
-            if (!nameMatch) return false;
-            if (Number.isFinite(Number(e.lat)) && Number.isFinite(Number(e.lng))) {
-              const d = haversineKm(e.lat, e.lng, item.branch.latitude, item.branch.longitude);
-              return d !== null && d < 0.8;
-            }
-            return true;
-          });
-          if (!isDup) osmAdded.push(item);
-        }
-
-        if (osmAdded.length > 0) {
-          enriched = [...enriched, ...osmAdded];
-        }
-      } catch {
-        // Non-fatal: continue with DB results if Overpass is temporarily unreachable
-      }
-    }
-
     // Sorting
     enriched.sort((a, b) => {
       if (sort === 'nearest' && hasCoords) {
@@ -296,7 +223,6 @@ router.get('/restaurants', async (req, res, next) => {
       }
       if (sort === 'popular') {
         if (b.is_featured !== a.is_featured) return b.is_featured ? 1 : -1;
-        if ((b.source === 'db' ? 1 : 0) !== (a.source === 'db' ? 1 : 0)) return b.source === 'db' ? 1 : -1;
         return b.review_count - a.review_count;
       }
       if (sort === 'fastest') {
@@ -318,8 +244,8 @@ router.get('/restaurants', async (req, res, next) => {
       return (b.is_featured ? 1 : 0) - (a.is_featured ? 1 : 0) || b.rating - a.rating;
     });
 
-    // Optional inline complete menu loading (DB partner restaurants only — OSM items already carry menu: [])
-    const dbIdsForMenu = enriched.filter((r) => r.source === 'db').map((r) => r.id);
+    // Optional inline complete menu loading
+    const dbIdsForMenu = enriched.map((r) => r.id);
     if (includeMenu && dbIdsForMenu.length > 0) {
       const { rows: menuRows } = await query(
         `SELECT id, restaurant_id, name, description, price::float AS price,
@@ -351,24 +277,13 @@ router.get('/restaurants', async (req, res, next) => {
         if (!menuByRest.has(m.restaurant_id)) menuByRest.set(m.restaurant_id, []);
         menuByRest.get(m.restaurant_id).push({ ...m, customizations: custMap.get(m.id) || [] });
       }
-      enriched = enriched.map((r) =>
-        r.source === 'db' ? { ...r, menu: menuByRest.get(r.id) || [] } : r
-      );
+      enriched = enriched.map((r) => ({ ...r, menu: menuByRest.get(r.id) || [] }));
     }
-
-    // Recompute closest distance across merged DB + OSM results
-    const finalClosestKm =
-      hasCoords && enriched.length > 0
-        ? Math.min(...enriched.map((r) => r.distance_km ?? 99999), closestDistanceKm ?? 99999)
-        : closestDistanceKm;
 
     return res.json({
       restaurants: enriched,
       total: enriched.length,
-      db_count: dbCount,
-      osm_count: osmAdded.length,
-      source_summary: { db: dbCount, osm_live: osmAdded.length },
-      closest_distance_km: Number.isFinite(finalClosestKm) && finalClosestKm < 99999 ? finalClosestKm : null,
+      closest_distance_km: closestDistanceKm,
       filtered_by_radius_km: hasCoords && Number.isFinite(radiusKm) && radiusKm > 0 ? radiusKm : null,
     });
   } catch (err) {

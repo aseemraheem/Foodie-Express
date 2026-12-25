@@ -55,7 +55,6 @@ export default function HomePage() {
   const [selectedItem, setSelectedItem] = useState<FoodItem | null>(null);
   const [selectedBranchId, setSelectedBranchId] = useState<string | null>(null);
   const [closestDistanceKm, setClosestDistanceKm] = useState<number | null>(null);
-  const [osmCount, setOsmCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -84,7 +83,7 @@ export default function HomePage() {
         if (location.city && location.source !== 'gps') iqs.set('city', location.city);
 
         const [restRes, itemRes] = await Promise.all([
-          apiRequest<{ restaurants: Restaurant[]; closest_distance_km?: number | null; osm_count?: number }>(
+          apiRequest<{ restaurants: Restaurant[]; closest_distance_km?: number | null }>(
             `/restaurants?${qs.toString()}`,
             { auth: false }
           ),
@@ -93,10 +92,9 @@ export default function HomePage() {
         if (!active) return;
         const list = restRes.restaurants || [];
         setRestaurants(list);
-        setOsmCount(restRes.osm_count || 0);
         setClosestDistanceKm(restRes.closest_distance_km ?? null);
         if (location.lat != null && location.lng != null) {
-          const matchedRestIds = new Set(list.filter((r) => r.source !== 'osm_live').map((r) => r.id));
+          const matchedRestIds = new Set(list.map((r) => r.id));
           setPopularItems((itemRes.items || []).filter((it) => matchedRestIds.has(it.restaurant_id)).slice(0, 8));
         } else {
           setPopularItems((itemRes.items || []).slice(0, 8));
@@ -113,7 +111,6 @@ export default function HomePage() {
 
   const filteredRestaurants = restaurants.filter((r) => {
     if (selectedCategory !== 'all' && r.category_slug !== selectedCategory) return false;
-    if (quickFilter === 'partners' && r.source === 'osm_live') return false;
     if (quickFilter === 'top' && !(Number(r.rating) >= 4 || r.is_featured)) return false;
     if (quickFilter === 'near' && r.distance_km != null && r.distance_km > 3) return false;
     return true;
@@ -398,8 +395,7 @@ export default function HomePage() {
                 : `${categories.find((c) => c.slug === selectedCategory)?.name || ''} Near You`}
             </h2>
             <p className="mt-0.5 text-xs text-ink-500">
-              {filteredRestaurants.length} places found
-              {osmCount > 0 ? ` · includes ${osmCount} live OSM spots` : ''}
+              {filteredRestaurants.length} restaurants available
             </p>
           </div>
           {(selectedCategory !== 'all' || quickFilter !== 'all') && (
